@@ -12,47 +12,43 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.performancelab.module.ModuleRegistry;
+import java.util.Objects;
 import java.util.Optional;
 
-/**
- * BadOptimizations-style fix: getFormattedDisplayName() allocates several
- * components per call and runs for every visible player's nametag and the tab
- * list every frame. The result only depends on displayName, displayNameStyle
- * and color, which change rarely, so it can be cached by reference.
- */
+/** Caches the formatted team name without sharing a caller-mutable component. */
 @Mixin(PlayerTeam.class)
 public abstract class PlayerTeamMixin {
-    @Shadow
-    private Component displayName;
+    @Shadow private Component displayName;
+    @Shadow private Style displayNameStyle;
+    @Shadow private Optional<TeamColor> color;
 
-    @Shadow
-    private Style displayNameStyle;
-
-    @Shadow
-    private Optional<TeamColor> color;
-
-    @Unique
-    private Component performancelab$lastDisplayName;
-
-    @Unique
-    private Optional<TeamColor> performancelab$lastColor;
-
-    @Unique
-    private MutableComponent performancelab$cachedFormattedName;
+    @Unique private Component performancelab$lastDisplayName;
+    @Unique private Style performancelab$lastDisplayNameStyle;
+    @Unique private Optional<TeamColor> performancelab$lastColor;
+    @Unique private MutableComponent performancelab$cachedFormattedName;
 
     @Inject(method = "getFormattedDisplayName", at = @At("HEAD"), cancellable = true)
     private void performancelab$cachedFormattedDisplayName(CallbackInfoReturnable<MutableComponent> cir) {
+        if (!ModuleRegistry.isActive("memory.player-team-cache")) {
+            return;
+        }
         if (performancelab$cachedFormattedName != null
-                && this.displayName == performancelab$lastDisplayName
-                && this.color == performancelab$lastColor) {
-            cir.setReturnValue(performancelab$cachedFormattedName);
+                && displayName == performancelab$lastDisplayName
+                && Objects.equals(displayNameStyle, performancelab$lastDisplayNameStyle)
+                && Objects.equals(color, performancelab$lastColor)) {
+            cir.setReturnValue(performancelab$cachedFormattedName.copy());
         }
     }
 
     @Inject(method = "getFormattedDisplayName", at = @At("RETURN"))
     private void performancelab$storeFormattedDisplayName(CallbackInfoReturnable<MutableComponent> cir) {
-        performancelab$lastDisplayName = this.displayName;
-        performancelab$lastColor = this.color;
-        performancelab$cachedFormattedName = cir.getReturnValue();
+        if (!ModuleRegistry.isActive("memory.player-team-cache")) {
+            return;
+        }
+        performancelab$lastDisplayName = displayName;
+        performancelab$lastDisplayNameStyle = displayNameStyle;
+        performancelab$lastColor = color;
+        performancelab$cachedFormattedName = cir.getReturnValue().copy();
     }
 }

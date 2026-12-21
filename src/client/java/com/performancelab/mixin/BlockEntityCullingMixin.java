@@ -1,6 +1,7 @@
 package com.performancelab.mixin;
 
 import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -35,31 +36,50 @@ public abstract class BlockEntityCullingMixin {
             cancellable = true
     )
     private <E extends BlockEntity, S extends BlockEntityRenderState> void performancelab$cullDistantBlockEntities(E blockEntity, float partialTick, ModelFeatureRenderer.CrumblingOverlay crumblingOverlay, boolean forceGlobal, CallbackInfoReturnable<S> cir) {
-        double cullDistance = PerformanceLabConfig.blockEntityCullDistance;
-        boolean frustumCulling = PerformanceLabConfig.blockEntityFrustumCulling;
+        double cullDistance = ModuleRegistry.isActive("blockentities.cull-distance")
+                ? PerformanceLabConfig.blockEntityCullDistance : 0.0;
+        boolean frustumCulling = ModuleRegistry.isActive("blockentities.frustum-culling");
         if ((cullDistance <= 0.0 && !frustumCulling) || forceGlobal || cameraPos == null) {
             return;
         }
         BlockEntityRenderDispatcher self = (BlockEntityRenderDispatcher) (Object) this;
         BlockEntityRenderer<E, S> renderer = self.getRenderer(blockEntity);
-        if (renderer.shouldRenderOffScreen()) {
+        if (renderer == null || renderer.shouldRenderOffScreen()) {
             return;
         }
         BlockPos pos = blockEntity.getBlockPos();
         Vec3 center = Vec3.atCenterOf(pos);
         if (cullDistance > 0.0) {
+            // Never cull beyond what this renderer would draw anyway: vanilla
+            // culls at renderer.getViewDistance() inside shouldRender().
+            double effectiveDistance = Math.min(cullDistance, renderer.getViewDistance());
+            if (effectiveDistance <= 0.0) {
+                return;
+            }
             double dx = center.x - cameraPos.x;
             double dy = center.y - cameraPos.y;
             double dz = center.z - cameraPos.z;
-            if (dx * dx + dy * dy + dz * dz > cullDistance * cullDistance) {
+            if (dx * dx + dy * dy + dz * dz > effectiveDistance * effectiveDistance) {
                 cir.setReturnValue(null);
                 return;
             }
         }
         if (frustumCulling) {
-            Frustum frustum = Minecraft.getInstance().gameRenderer.mainCamera().getCullFrustum();
-            if (frustum != null && !frustum.isVisible(AABB.ofSize(center, 2.0, 2.0, 2.0))) {
-                cir.setReturnValue(null);
+            // Use the block's real outline bounds plus a margin instead of a
+            // fixed box: some block entity renderers draw outside a 2x2x2 area
+            // (hanging signs, wall banners, conduits), and an empty shape means
+            // we cannot prove bounds — in that case do not frustum-cull.
+            net.minecraft.world.level.Level level = blockEntity.getLevel();
+            if (level != null) {
+                net.minecraft.world.phys.shapes.VoxelShape shape =
+                        blockEntity.getBlockState().getShape(level, pos);
+                if (!shape.isEmpty()) {
+                    AABB bounds = shape.bounds().move(pos).inflate(0.5);
+                    Frustum frustum = Minecraft.getInstance().gameRenderer.mainCamera().getCullFrustum();
+                    if (frustum != null && !frustum.isVisible(bounds)) {
+                        cir.setReturnValue(null);
+                    }
+                }
             }
         }
     }

@@ -4,7 +4,6 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "LevelMixin",
-    "EntityFluidInteractionMixin",
     "PatchedDataComponentMapMixin",
     "PatchedDataComponentMapAccessor",
     "DataFixTypesMixin",
@@ -12,9 +11,8 @@
     "EntityCullingMixin",
     "LevelTicksMixin",
     "GradientNoiseLutMixin",
-    "LightEngineBudgetMixin",
-    "LayerLightSectionStorageAccessor",
     "PacketBatchingMixin",
+    "PerformanceLabCollectingUpdaterMixin",
     "ServerLevelTickProfilerMixin"
   ],
   "client": [
@@ -26,7 +24,8 @@
     "BlockEntityCullingMixin",
     "DynamicFpsMixin",
     "AnimatedTextureThrottleMixin",
-    "DebugRendererEarlyOutMixin"
+    "DebugRendererEarlyOutMixin",
+    "FrameTimeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

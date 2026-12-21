@@ -1,5 +1,6 @@
 package com.performancelab.mixin;
 
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.world.level.levelgen.synth.GradientNoise;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,6 +25,9 @@ public abstract class GradientNoiseLutMixin {
 
     @Inject(method = "permute", at = @At("HEAD"), cancellable = true)
     private void performancelab$usePermuteLut(int i, CallbackInfoReturnable<Integer> cir) {
+        if (!ModuleRegistry.isActive("worldgen.noise-lut")) {
+            return;
+        }
         int[] lut = performancelab$permuteLut;
         if (lut == null) {
             lut = new int[256];

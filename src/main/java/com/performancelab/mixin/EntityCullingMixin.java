@@ -1,6 +1,7 @@
 package com.performancelab.mixin;
 
 import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,6 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityCullingMixin {
     @Inject(method = "shouldRenderAtSqrDistance", at = @At("HEAD"), cancellable = true)
     private void performancelab$configurableCullDistance(double distanceSqr, CallbackInfoReturnable<Boolean> cir) {
+        if (!ModuleRegistry.isActive("entities.cull-distance")) {
+            return;
+        }
         double cullDistance = PerformanceLabConfig.entityCullDistance;
         if (cullDistance <= 0.0) {
             return;

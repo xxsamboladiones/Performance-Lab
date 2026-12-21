@@ -1,5 +1,6 @@
 package com.performancelab.mixin;
 
+import com.performancelab.module.ModuleRegistry;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import net.minecraft.world.ticks.LevelTicks;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,7 +21,7 @@ public abstract class LevelTicksMixin {
 
     @Inject(method = "sortContainersToTick", at = @At("HEAD"), cancellable = true)
     private void performancelab$skipEmptyContainerSort(long gameTime, CallbackInfo ci) {
-        if (nextTickForContainer.isEmpty()) {
+        if (ModuleRegistry.isActive("world.tick-empty-skip") && nextTickForContainer.isEmpty()) {
             ci.cancel();
         }
     }

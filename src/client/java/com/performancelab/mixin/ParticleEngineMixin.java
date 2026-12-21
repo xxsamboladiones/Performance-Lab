@@ -1,7 +1,7 @@
 package com.performancelab.mixin;
 
-import com.performancelab.PerformanceLab;
 import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -29,8 +29,10 @@ public abstract class ParticleEngineMixin {
     private void performancelab$cullDistantParticles(ParticleOptions parameters, double x, double y, double z,
                                                 double velocityX, double velocityY, double velocityZ,
                                                 CallbackInfoReturnable<net.minecraft.client.particle.Particle> cir) {
-        double cullDist = PerformanceLabConfig.particleCullDistance;
-        double density = PerformanceLabConfig.particleDensity;
+        double cullDist = ModuleRegistry.isActive("particles.cull-distance")
+                ? PerformanceLabConfig.particleCullDistance : 0.0;
+        double density = ModuleRegistry.isActive("particles.density")
+                ? PerformanceLabConfig.particleDensity : 1.0;
         if (cullDist <= 0.0 && density >= 1.0) {
             return;
         }
@@ -40,8 +42,14 @@ public abstract class ParticleEngineMixin {
         }
         if (cullDist > 0.0) {
             Minecraft mc = Minecraft.getInstance();
+            if (mc == null || mc.gameRenderer == null) {
+                return;
+            }
             Camera camera = mc.gameRenderer.mainCamera();
-            Vec3 pos = camera.position();
+            Vec3 pos = camera == null ? null : camera.position();
+            if (pos == null) {
+                return;
+            }
             double dx = x - pos.x;
             double dy = y - pos.y;
             double dz = z - pos.z;

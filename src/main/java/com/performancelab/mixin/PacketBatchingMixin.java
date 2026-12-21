@@ -1,6 +1,6 @@
 package com.performancelab.mixin;
 
-import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
@@ -23,7 +23,7 @@ public abstract class PacketBatchingMixin {
             cancellable = true
     )
     private void performancelab$batchPacketFlush(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
-        if (flush && PerformanceLabConfig.packetBatching) {
+        if (flush && ModuleRegistry.isActive("networking.packet-batching")) {
             Connection self = (Connection) (Object) this;
             self.send(packet, listener, false);
             ci.cancel();
