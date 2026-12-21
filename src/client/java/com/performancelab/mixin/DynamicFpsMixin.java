@@ -21,7 +21,7 @@ public abstract class DynamicFpsMixin {
 
     @Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true)
     private void performancelab$dynamicFpsLimit(CallbackInfoReturnable<Integer> cir) {
-        int limit = PerformanceLabConfig.dynamicFpsLimit;
+        int limit = PerformanceLabConfig.enabled ? PerformanceLabConfig.dynamicFpsLimit : 0;
         if (limit <= 0 || minecraft == null || minecraft.isWindowActive()) {
             return;
         }

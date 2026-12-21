@@ -24,6 +24,10 @@ public final class PerformanceLabConfig {
     public static final double DEFAULT_ENTITY_CULL_DISTANCE = 64.0;
     public static final double DEFAULT_BLOCK_ENTITY_CULL_DISTANCE = 64.0;
     public static final boolean DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING = false;
+    public static final boolean DEFAULT_ENABLED = true;
+
+    /** Master switch: false disables every optimization (vanilla behavior). */
+    public static boolean enabled = DEFAULT_ENABLED;
 
     /** Particles farther than this (blocks) are dropped at spawn and removed during tick. 0 or less disables. */
     public static double particleCullDistance = DEFAULT_PARTICLE_CULL_DISTANCE;
@@ -73,6 +77,7 @@ public final class PerformanceLabConfig {
 
     /** Parses and validates every known key; missing/invalid values fall back to defaults. */
     static void apply(Properties props) {
+        enabled = getBoolean(props, "enabled", DEFAULT_ENABLED);
         particleCullDistance = getDouble(props, "particleCullDistance",
                 DEFAULT_PARTICLE_CULL_DISTANCE, 0.0, 4096.0);
         particleTickDistance = getDouble(props, "particleTickDistance",
@@ -158,6 +163,7 @@ public final class PerformanceLabConfig {
 
     private static void save(Path path) {
         Properties props = new Properties();
+        props.setProperty("enabled", Boolean.toString(enabled));
         props.setProperty("particleCullDistance", Double.toString(particleCullDistance));
         props.setProperty("particleTickDistance", Double.toString(particleTickDistance));
         props.setProperty("particleDensity", Double.toString(particleDensity));

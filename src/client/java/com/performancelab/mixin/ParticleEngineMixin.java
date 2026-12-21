@@ -29,8 +29,8 @@ public abstract class ParticleEngineMixin {
     private void performancelab$cullDistantParticles(ParticleOptions parameters, double x, double y, double z,
                                                 double velocityX, double velocityY, double velocityZ,
                                                 CallbackInfoReturnable<net.minecraft.client.particle.Particle> cir) {
-        double cullDist = PerformanceLabConfig.particleCullDistance;
-        double density = PerformanceLabConfig.particleDensity;
+        double cullDist = PerformanceLabConfig.enabled ? PerformanceLabConfig.particleCullDistance : 0.0;
+        double density = PerformanceLabConfig.enabled ? PerformanceLabConfig.particleDensity : 1.0;
         if (cullDist <= 0.0 && density >= 1.0) {
             return;
         }

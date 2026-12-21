@@ -32,8 +32,8 @@ public abstract class ParticleGroupMixin<P extends Particle> {
 
     @Inject(method = "tickParticles", at = @At("HEAD"))
     private void performancelab$captureCamera(CallbackInfo ci) {
-        double dist = PerformanceLabConfig.particleTickDistance;
-        double cull = PerformanceLabConfig.particleCullDistance;
+        double dist = PerformanceLabConfig.enabled ? PerformanceLabConfig.particleTickDistance : 0.0;
+        double cull = PerformanceLabConfig.enabled ? PerformanceLabConfig.particleCullDistance : 0.0;
         performancelab$tickDistSq = dist > 0.0 ? dist * dist : -1.0;
         performancelab$cullDistSq = cull > 0.0 ? cull * cull : -1.0;
         if (performancelab$tickDistSq < 0.0 && performancelab$cullDistSq < 0.0) {

@@ -28,7 +28,7 @@ public abstract class PerformanceLabCollectingUpdaterMixin {
     private List addedThisLayer;
 
     private boolean performancelab$isDuplicatePending(Object update) {
-        if (!PerformanceLabConfig.redstoneUpdateDedup) {
+        if (!PerformanceLabConfig.enabled || !PerformanceLabConfig.redstoneUpdateDedup) {
             return false;
         }
         int pending = stack.size() + addedThisLayer.size();

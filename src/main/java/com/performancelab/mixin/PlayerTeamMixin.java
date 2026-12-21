@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.performancelab.config.PerformanceLabConfig;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -29,6 +30,9 @@ public abstract class PlayerTeamMixin {
 
     @Inject(method = "getFormattedDisplayName", at = @At("HEAD"), cancellable = true)
     private void performancelab$cachedFormattedDisplayName(CallbackInfoReturnable<MutableComponent> cir) {
+        if (!PerformanceLabConfig.enabled) {
+            return;
+        }
         if (performancelab$cachedFormattedName != null
                 && displayName == performancelab$lastDisplayName
                 && Objects.equals(displayNameStyle, performancelab$lastDisplayNameStyle)
@@ -39,6 +43,9 @@ public abstract class PlayerTeamMixin {
 
     @Inject(method = "getFormattedDisplayName", at = @At("RETURN"))
     private void performancelab$storeFormattedDisplayName(CallbackInfoReturnable<MutableComponent> cir) {
+        if (!PerformanceLabConfig.enabled) {
+            return;
+        }
         performancelab$lastDisplayName = displayName;
         performancelab$lastDisplayNameStyle = displayNameStyle;
         performancelab$lastColor = color;

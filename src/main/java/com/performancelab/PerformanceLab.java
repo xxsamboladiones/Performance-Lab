@@ -18,5 +18,6 @@ public class PerformanceLab implements ModInitializer {
         LOGGER.info("PerformanceLab {} initializing", version);
         com.performancelab.config.PerformanceLabConfig.load();
         PregenManager.init();
+        BenchManager.init();
     }
 }

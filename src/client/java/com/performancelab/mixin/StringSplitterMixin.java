@@ -1,5 +1,6 @@
 package com.performancelab.mixin;
 
+import com.performancelab.config.PerformanceLabConfig;
 import com.performancelab.util.BoundedCache;
 import net.minecraft.client.StringSplitter;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,6 +34,9 @@ public abstract class StringSplitterMixin {
 
     @Inject(method = "stringWidth(Ljava/lang/String;)F", at = @At("HEAD"), cancellable = true)
     private void performancelab$cachedStringWidthHead(String text, CallbackInfoReturnable<Float> cir) {
+        if (!PerformanceLabConfig.enabled) {
+            return;
+        }
         Float cached = performancelab$cache().get(text);
         if (cached != null) {
             cir.setReturnValue(cached);
@@ -41,6 +45,9 @@ public abstract class StringSplitterMixin {
 
     @Inject(method = "stringWidth(Ljava/lang/String;)F", at = @At("RETURN"))
     private void performancelab$cachedStringWidthReturn(String text, CallbackInfoReturnable<Float> cir) {
+        if (!PerformanceLabConfig.enabled) {
+            return;
+        }
         performancelab$cache().put(text, cir.getReturnValue());
     }
 }

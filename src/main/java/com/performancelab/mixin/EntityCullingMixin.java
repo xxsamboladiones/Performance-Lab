@@ -17,7 +17,7 @@ public abstract class EntityCullingMixin {
     @Inject(method = "shouldRenderAtSqrDistance", at = @At("HEAD"), cancellable = true)
     private void performancelab$configurableCullDistance(double distanceSqr, CallbackInfoReturnable<Boolean> cir) {
         double cullDistance = PerformanceLabConfig.entityCullDistance;
-        if (cullDistance <= 0.0) {
+        if (!PerformanceLabConfig.enabled || cullDistance <= 0.0) {
             return;
         }
         Entity self = (Entity) (Object) this;

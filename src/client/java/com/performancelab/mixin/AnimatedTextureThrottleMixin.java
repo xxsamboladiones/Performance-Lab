@@ -20,7 +20,7 @@ public abstract class AnimatedTextureThrottleMixin {
 
     @Inject(method = "cycleAnimationFrames", at = @At("HEAD"), cancellable = true)
     private void performancelab$throttleAnimatedTextures(CallbackInfo ci) {
-        int interval = PerformanceLabConfig.animatedTextureTickInterval;
+        int interval = PerformanceLabConfig.enabled ? PerformanceLabConfig.animatedTextureTickInterval : 1;
         if (interval <= 1) {
             return;
         }

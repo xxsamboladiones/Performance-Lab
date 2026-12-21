@@ -35,6 +35,9 @@ public abstract class BlockEntityCullingMixin {
             cancellable = true
     )
     private <E extends BlockEntity, S extends BlockEntityRenderState> void performancelab$cullDistantBlockEntities(E blockEntity, float partialTick, ModelFeatureRenderer.CrumblingOverlay crumblingOverlay, boolean forceGlobal, CallbackInfoReturnable<S> cir) {
+        if (!PerformanceLabConfig.enabled) {
+            return;
+        }
         double cullDistance = PerformanceLabConfig.blockEntityCullDistance;
         boolean frustumCulling = PerformanceLabConfig.blockEntityFrustumCulling;
         if ((cullDistance <= 0.0 && !frustumCulling) || forceGlobal || cameraPos == null) {

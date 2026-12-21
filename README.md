@@ -53,6 +53,9 @@ radius capped at 64):
   current dimension.
 - `/performancelab ticks` — shows average and worst tick time per dimension
   over the last 128 ticks (mini profiler).
+- `/performancelab bench [ticks]` — A/B benchmark: measures average server
+  tick time with the mod fully disabled vs enabled (default 400 ticks per
+  phase, min 40, max 20000). Run it under load for meaningful deltas.
 
 ## Configuration
 
@@ -63,6 +66,7 @@ Integer keys are parsed strictly — fractional values are rejected.
 
 | Key | Default | Range | Description |
 |-----|---------|-------|-------------|
+| `enabled` | `true` | bool | Master switch — `false` disables every optimization (vanilla behavior) |
 | `particleCullDistance` | `96.0` | 0–4096 | Particles beyond this distance are dropped/removed (0 = vanilla) |
 | `particleTickDistance` | `32.0` | 0–4096 | Particles beyond this stop simulating physics (0 = off) |
 | `particleDensity` | `1.0` | 0–64 | Global particle spawn density multiplier |
@@ -99,7 +103,7 @@ Drop the built jar into `mods/` together with Fabric Loader and Fabric API.
 
 ## Testing notes
 
-- `gradle test` runs 13 unit tests covering config parsing/validation and the
+- `gradle test` runs 14 unit tests covering config parsing/validation and the
   bounded cache used by the text-width cache.
 - The dev client (`gradle runClient` or `./gradlew runClient`) was verified to
   boot, create a world and render without crashes.

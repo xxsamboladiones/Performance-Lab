@@ -1,5 +1,6 @@
 package com.performancelab.mixin;
 
+import com.performancelab.config.PerformanceLabConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryList;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -31,7 +32,7 @@ public abstract class DebugRendererEarlyOutMixin {
             cancellable = true
     )
     private void performancelab$skipEmptyGizmos(Frustum frustum, double x, double y, double z, float partialTick, CallbackInfo ci) {
-        if (!renderers.isEmpty()) {
+        if (!PerformanceLabConfig.enabled || !renderers.isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();

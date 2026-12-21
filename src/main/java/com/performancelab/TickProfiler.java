@@ -22,10 +22,47 @@ public final class TickProfiler {
 
     private static final Map<ServerLevel, Stats> STATS = new WeakHashMap<>();
 
+    // Benchmark collection: while active, record() also accumulates into a
+    // dedicated window for a single level so /performancelab bench can do
+    // controlled A/B measurements.
+    private static ServerLevel benchLevel;
+    private static boolean benchCollecting;
+    private static long benchSumNanos;
+    private static long benchMaxNanos;
+    private static int benchTicks;
+
+    public record BenchResult(long avgNanos, long maxNanos, int ticks) {
+    }
+
     private TickProfiler() {
     }
 
+    public static synchronized void startCollecting(ServerLevel level) {
+        benchLevel = level;
+        benchCollecting = true;
+        benchSumNanos = 0;
+        benchMaxNanos = 0;
+        benchTicks = 0;
+    }
+
+    public static synchronized BenchResult stopCollecting() {
+        benchCollecting = false;
+        BenchResult result = new BenchResult(
+                benchTicks > 0 ? benchSumNanos / benchTicks : -1,
+                benchMaxNanos,
+                benchTicks);
+        benchLevel = null;
+        return result;
+    }
+
     public static synchronized void record(ServerLevel level, long nanos) {
+        if (benchCollecting && level == benchLevel) {
+            benchSumNanos += nanos;
+            if (nanos > benchMaxNanos) {
+                benchMaxNanos = nanos;
+            }
+            benchTicks++;
+        }
         Stats s = STATS.computeIfAbsent(level, l -> new Stats());
         s.ticks[s.index] = nanos;
         s.index = (s.index + 1) % WINDOW;

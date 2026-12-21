@@ -41,7 +41,7 @@ public abstract class WeatherEffectRendererMixin {
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void performancelab$useCachedColumns(ClientLevel level, float partialTick, Vec3 cameraPos,
                                             WeatherRenderState state, CallbackInfo ci) {
-        if (!PerformanceLabConfig.cacheWeatherColumns) {
+        if (!PerformanceLabConfig.enabled || !PerformanceLabConfig.cacheWeatherColumns) {
             return;
         }
         int radius = net.minecraft.client.Minecraft.getInstance().options.weatherRadius().get();
@@ -64,7 +64,7 @@ public abstract class WeatherEffectRendererMixin {
     @Inject(method = "extractRenderState", at = @At("RETURN"))
     private void performancelab$captureColumns(ClientLevel level, float partialTick, Vec3 cameraPos,
                                           WeatherRenderState state, CallbackInfo ci) {
-        if (!PerformanceLabConfig.cacheWeatherColumns) {
+        if (!PerformanceLabConfig.enabled || !PerformanceLabConfig.cacheWeatherColumns) {
             return;
         }
         int radius = net.minecraft.client.Minecraft.getInstance().options.weatherRadius().get();

@@ -19,6 +19,7 @@ class PerformanceLabConfigTest {
     @Test
     void emptyPropertiesYieldDefaults() {
         PerformanceLabConfig.apply(new Properties());
+        assertEquals(PerformanceLabConfig.DEFAULT_ENABLED, PerformanceLabConfig.enabled);
         assertEquals(PerformanceLabConfig.DEFAULT_PARTICLE_CULL_DISTANCE, PerformanceLabConfig.particleCullDistance);
         assertEquals(PerformanceLabConfig.DEFAULT_PARTICLE_TICK_DISTANCE, PerformanceLabConfig.particleTickDistance);
         assertEquals(PerformanceLabConfig.DEFAULT_PARTICLE_DENSITY, PerformanceLabConfig.particleDensity);
@@ -94,6 +95,14 @@ class PerformanceLabConfigTest {
         assertEquals(PerformanceLabConfig.DEFAULT_PACKET_BATCHING, PerformanceLabConfig.packetBatching);
         assertEquals(PerformanceLabConfig.DEFAULT_CACHE_WEATHER_COLUMNS, PerformanceLabConfig.cacheWeatherColumns);
         assertEquals(PerformanceLabConfig.DEFAULT_REDSTONE_UPDATE_DEDUP, PerformanceLabConfig.redstoneUpdateDedup);
+    }
+
+    @Test
+    void masterSwitchParses() {
+        PerformanceLabConfig.apply(props("enabled", "false"));
+        assertFalse(PerformanceLabConfig.enabled);
+        PerformanceLabConfig.apply(props("enabled", "notabool"));
+        assertEquals(PerformanceLabConfig.DEFAULT_ENABLED, PerformanceLabConfig.enabled);
     }
 
     @Test

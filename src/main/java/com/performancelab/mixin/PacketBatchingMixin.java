@@ -23,7 +23,7 @@ public abstract class PacketBatchingMixin {
             cancellable = true
     )
     private void performancelab$batchPacketFlush(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
-        if (flush && PerformanceLabConfig.packetBatching) {
+        if (flush && PerformanceLabConfig.enabled && PerformanceLabConfig.packetBatching) {
             Connection self = (Connection) (Object) this;
             self.send(packet, listener, false);
             ci.cancel();
