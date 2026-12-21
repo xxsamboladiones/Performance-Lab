@@ -63,9 +63,21 @@ public abstract class BlockEntityCullingMixin {
             }
         }
         if (frustumCulling) {
-            Frustum frustum = Minecraft.getInstance().gameRenderer.mainCamera().getCullFrustum();
-            if (frustum != null && !frustum.isVisible(AABB.ofSize(center, 2.0, 2.0, 2.0))) {
-                cir.setReturnValue(null);
+            // Use the block's real outline bounds plus a margin instead of a
+            // fixed box: some block entity renderers draw outside a 2x2x2 area
+            // (hanging signs, wall banners, conduits), and an empty shape means
+            // we cannot prove bounds — in that case do not frustum-cull.
+            net.minecraft.world.level.Level level = blockEntity.getLevel();
+            if (level != null) {
+                net.minecraft.world.phys.shapes.VoxelShape shape =
+                        blockEntity.getBlockState().getShape(level, pos);
+                if (!shape.isEmpty()) {
+                    AABB bounds = shape.bounds().move(pos).inflate(0.5);
+                    Frustum frustum = Minecraft.getInstance().gameRenderer.mainCamera().getCullFrustum();
+                    if (frustum != null && !frustum.isVisible(bounds)) {
+                        cir.setReturnValue(null);
+                    }
+                }
             }
         }
     }

@@ -23,7 +23,7 @@ public final class PerformanceLabConfig {
     public static final boolean DEFAULT_CACHE_WEATHER_COLUMNS = true;
     public static final double DEFAULT_ENTITY_CULL_DISTANCE = 64.0;
     public static final double DEFAULT_BLOCK_ENTITY_CULL_DISTANCE = 64.0;
-    public static final boolean DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING = true;
+    public static final boolean DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING = false;
 
     /** Particles farther than this (blocks) are dropped at spawn and removed during tick. 0 or less disables. */
     public static double particleCullDistance = DEFAULT_PARTICLE_CULL_DISTANCE;
@@ -47,7 +47,7 @@ public final class PerformanceLabConfig {
     public static double entityCullDistance = DEFAULT_ENTITY_CULL_DISTANCE;
     /** Block entity render-cull distance in blocks (More Culling-like). 0 or less disables (vanilla). */
     public static double blockEntityCullDistance = DEFAULT_BLOCK_ENTITY_CULL_DISTANCE;
-    /** Frustum-cull block entities outside the camera view (Enhanced Block Entities-like). */
+    /** Frustum-cull block entities outside the camera view (Enhanced Block Entities-like). Disabled by default pending visual parity testing. */
     public static boolean blockEntityFrustumCulling = DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING;
 
     private PerformanceLabConfig() {
@@ -113,7 +113,23 @@ public final class PerformanceLabConfig {
     }
 
     private static int getInt(Properties props, String key, int fallback, int min, int max) {
-        return (int) getDouble(props, key, fallback, min, max);
+        String v = props.getProperty(key);
+        if (v == null) {
+            return fallback;
+        }
+        int parsed;
+        try {
+            parsed = Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+            PerformanceLab.LOGGER.warn("Invalid integer for {}: '{}'", key, v);
+            return fallback;
+        }
+        if (parsed < min || parsed > max) {
+            int clamped = Math.max(min, Math.min(max, parsed));
+            PerformanceLab.LOGGER.warn("Value for {} out of range [{}, {}]: '{}' -> {}", key, min, max, v, clamped);
+            return clamped;
+        }
+        return parsed;
     }
 
     private static double getDouble(Properties props, String key, double fallback, double min, double max) {

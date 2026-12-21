@@ -39,11 +39,18 @@ safe, targeted mixins with per-feature configuration.
 
 ## Commands
 
-- `/performancelab pregen <radius> [center]` — force-loads (and generates)
-  chunks in a square around the command source or a given position.
-  Radius is capped at **256** chunks.
-- `/performancelab pregen clear` — releases all pregen tickets the mod added
-  in the **current dimension**.
+All `/performancelab pregen` commands require **moderator permissions or
+higher** and are processed as bounded tasks (max 4 active, 32 chunks/tick,
+radius capped at 64):
+
+- `/performancelab pregen <radius> [center]` — starts a task that
+  progressively force-loads (and generates) chunks in a square around the
+  command source or a given position, then releases each ticket.
+- `/performancelab pregen list` — shows active tasks with progress.
+- `/performancelab pregen cancel <id>` — cancels a task (owner, or admin for
+  any task).
+- `/performancelab pregen clear` — cancels all of **your** tasks in the
+  current dimension.
 - `/performancelab ticks` — shows average and worst tick time per dimension
   over the last 128 ticks (mini profiler).
 
@@ -52,6 +59,7 @@ safe, targeted mixins with per-feature configuration.
 `config/performancelab.properties` is generated on first run. All values are
 validated on load: non-numeric, non-finite (NaN/Infinity) and out-of-range
 entries fall back to defaults or are clamped, with a warning in the log.
+Integer keys are parsed strictly — fractional values are rejected.
 
 | Key | Default | Range | Description |
 |-----|---------|-------|-------------|
@@ -61,7 +69,7 @@ entries fall back to defaults or are clamped, with a warning in the log.
 | `cacheWeatherColumns` | `true` | bool | Cache weather column layout |
 | `entityCullDistance` | `64.0` | 0–4096 | Base entity render-cull distance (vanilla = 64) |
 | `blockEntityCullDistance` | `64.0` | 0–4096 | Block entity cull distance; effective distance never exceeds each renderer's own view distance (0 = vanilla) |
-| `blockEntityFrustumCulling` | `true` | bool | Frustum-cull block entities |
+| `blockEntityFrustumCulling` | `false` | bool | Frustum-cull block entities using real block-outline bounds (disabled pending visual parity testing) |
 | `dynamicFpsLimit` | `15` | 0–1000 | FPS cap while unfocused (0 = off) |
 | `animatedTextureTickInterval` | `1` | 1–1000 | Calls between animated texture cycles (1 = vanilla) |
 | `lightPropagationBudget` | `0` | 0–1000000 | Reserved — no effect until the ScalableLux subset is reimplemented |
@@ -91,10 +99,10 @@ Drop the built jar into `mods/` together with Fabric Loader and Fabric API.
 
 ## Testing notes
 
-- `gradle test` runs 12 unit tests covering config parsing/validation and the
+- `gradle test` runs 13 unit tests covering config parsing/validation and the
   bounded cache used by the text-width cache.
-- The dev client (`gradle runClient`) was verified to boot, create a world
-  and render without crashes.
+- The dev client (`gradle runClient` or `./gradlew runClient`) was verified to
+  boot, create a world and render without crashes.
 - `packetBatching` and `redstoneUpdateDedup` remain **disabled by default**;
   enable them only after dedicated parity testing.
 

@@ -62,6 +62,17 @@ class PerformanceLabConfigTest {
     }
 
     @Test
+    void fractionalIntegersAreRejected() {
+        PerformanceLabConfig.apply(props(
+                "dynamicFpsLimit", "30.5",
+                "animatedTextureTickInterval", "2.9",
+                "lightPropagationBudget", "1e3"));
+        assertEquals(PerformanceLabConfig.DEFAULT_DYNAMIC_FPS_LIMIT, PerformanceLabConfig.dynamicFpsLimit);
+        assertEquals(PerformanceLabConfig.DEFAULT_ANIMATED_TEXTURE_TICK_INTERVAL, PerformanceLabConfig.animatedTextureTickInterval);
+        assertEquals(PerformanceLabConfig.DEFAULT_LIGHT_PROPAGATION_BUDGET, PerformanceLabConfig.lightPropagationBudget);
+    }
+
+    @Test
     void outOfRangeValuesAreClamped() {
         PerformanceLabConfig.apply(props(
                 "particleCullDistance", "99999",

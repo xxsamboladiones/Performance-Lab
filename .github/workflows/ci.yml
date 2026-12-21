@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [master, feature/**]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build mod, run unit tests, assemble jars
+        run: bash gradlew build test --stacktrace

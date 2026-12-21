@@ -11,9 +11,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Level.class)
 public abstract class LevelMixin {
-    @Inject(method = "setBlock", at = @At("HEAD"))
+    @Inject(method = "setBlock", at = @At("RETURN"))
     private void performancelab$onSetBlock(BlockPos pos, BlockState state, int flags, int recursion,
                                       CallbackInfoReturnable<Boolean> cir) {
-        WorldVersion.bump();
+        // Only bump when the world actually changed; failed/no-op sets must not
+        // invalidate caches that depend on WorldVersion.
+        if (Boolean.TRUE.equals(cir.getReturnValue())) {
+            WorldVersion.bump();
+        }
     }
 }
