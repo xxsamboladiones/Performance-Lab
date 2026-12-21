@@ -263,8 +263,6 @@ public final class ModuleRegistry {
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> moduleCommand() {
         return Commands.literal("module")
-                .requires(source -> source.permissions()
-                        .hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR))
                 .then(Commands.argument("id", StringArgument.string())
                         .then(Commands.literal("on")
                                 .executes(ctx -> setModule(ctx.getSource(),
@@ -290,6 +288,11 @@ public final class ModuleRegistry {
     }
 
     private static int setModule(CommandSourceStack source, String id, boolean value) {
+        if (!source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR)) {
+            source.sendFailure(Component.literal(
+                    "PerformanceLab: module changes require moderator permissions or higher"));
+            return 0;
+        }
         PerformanceModule module = MODULES.get(id);
         if (module == null) {
             source.sendFailure(Component.literal("PerformanceLab: unknown module '" + id
