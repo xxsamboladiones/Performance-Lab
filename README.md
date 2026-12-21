@@ -22,7 +22,7 @@ com.performancelab
 │   ├── PerformanceModule        # id/name/description/category/state
 │   └── ModuleCategory
 ├── benchmark/
-│   ├── BenchmarkStatistics      # mean/median/p95/p99/stddev/1% low
+│   ├── BenchmarkStatistics      # mean/median/p95/p99/stddev/worst-1%-mean
 │   ├── BenchmarkResult          # per-condition aggregate
 │   └── BenchmarkExporter        # JSON + CSV export
 ├── BenchManager                 # A/B + per-module bench, reps, ordering
@@ -46,7 +46,7 @@ nothing client-only loads on a dedicated server.
 | `particles.tick-distance` | particles | on* | Particles beyond `particleTickDistance` only age (default **0 = off**) |
 | `particles.density` | particles | on* | Spawn density multiplier (default **1.0 = no-op**) |
 | `entities.cull-distance` | entities | on | Replaces vanilla 64-block entity cull (`entityCullDistance`) |
-| `blockentities.cull-distance` | block entities | on | Skips BE render-state extraction; capped by each renderer's view distance |
+| `blockentities.cull-distance` | block entities | **off, experimental** | Skips BE render-state extraction; capped by each renderer's view distance — can hide BEs on renderers with larger ranges, validate visually first |
 | `blockentities.frustum-culling` | block entities | **off, experimental** | Frustum-culls BEs via outline shape + margin |
 | `world.datafix-skip` | world | **off, experimental** | Skips DFU when versions match — same-version fixes, if any, would be skipped |
 | `world.tick-empty-skip` | world | on | Skips `sortContainersToTick` on empty map (verified no-op) |
@@ -71,7 +71,7 @@ you tune the parameter.
 |---------|-------------|
 | `/performancelab status` | Master switch, active module count, bench state |
 | `/performancelab modules` | List all modules with state/category/experimental flag |
-| `/performancelab module <id> on\|off` | Toggle one module (suggestions provided) |
+| `/performancelab module <id> on\|off` | Toggle one module (**moderator+**; listing via `modules` is public) |
 | `/performancelab ticks` | Avg/worst tick time per dimension (last 128 ticks) |
 | `/performancelab bench [ticks] [mod-first] [reps <n>]` | A/B benchmark, all modules |
 | `/performancelab bench module <id\|all> [ticks] [mod-first] [reps <n>]` | Benchmark a single module vs vanilla |
@@ -85,20 +85,26 @@ you tune the parameter.
 Bench defaults: 400 ticks/phase, 1 rep, vanilla-first order. Phase order
 **alternates automatically every rep** to cancel warm-up bias. Per-module
 benchmarks disable every other module during the treatment phase and
-restore all module states afterwards, including on abort.
+restore all module states afterwards, including on abort. All bench/export
+commands require **moderator** permissions or higher.
 
 ## Benchmark methodology
 
 - **Server tick time**: raw per-tick `ServerLevel.tick()` durations (ns),
   aggregated per condition across reps → mean, median, p95, p99, min, max,
-  stddev, 1% low.
+  stddev, worst-1%-mean (mean of the slowest 1% of samples — a time in ms,
+  higher is worse; it is *not* a "1% low FPS" figure).
 - **Client loop time**: wall time of `Minecraft.runTick` per iteration.
   This is **not GPU frame time** — it excludes GPU execution and pure
   VSync wait. Do not interpret it as GPU-bound performance.
 - **Observed tick rates** use real elapsed wall time, not nominal 20 t/s.
 - Warmup of `max(20, ticks/10)` runs before each measure phase.
-- Exports include MC/mod/Java versions, module states, ticks, reps and
-  dimension for reproduction.
+- Exports include MC/mod/Java versions, the initial phase order, the user's
+  pre-bench module config, the module states actually applied during
+  treatment phases, ticks, reps and dimension for reproduction.
+- The vanilla baseline still pays for tick/frame instrumentation (two
+  `nanoTime` reads and a lock-free stats update per tick/iteration) — deltas
+  under ~1 ms are within noise; benchmark under load for meaningful results.
 
 Suggested protocol: join a world, wait ~1 minute for chunks to settle,
 stay in a representative scene, then e.g.
@@ -130,9 +136,10 @@ that replaced them.
 - Benchmarks measure a single dimension's server tick plus the local
   client's loop; they do not cover dedicated-server networking, GPU time,
   or multi-player load.
-- `blockentities.frustum-culling`, `networking.packet-batching`,
-  `redstone.update-dedup` and `world.datafix-skip` are experimental and
-  default off pending parity testing.
+- `blockentities.frustum-culling`, `blockentities.cull-distance`,
+  `networking.packet-batching`, `redstone.update-dedup` and
+  `world.datafix-skip` are experimental and default off pending parity
+  testing.
 - Particle distance/density options change visuals by design — they are
   opt-in, not transparent optimizations.
 - The Lithium fluid-scan throttle and ScalableLux light budget were

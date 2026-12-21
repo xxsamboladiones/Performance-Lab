@@ -27,7 +27,7 @@ class BenchmarkStatisticsTest {
         assertEquals(10.0, s.meanMs(), 0.001);
         assertEquals(10.0, s.medianMs(), 0.001);
         assertEquals(10.0, s.p99Ms(), 0.001);
-        assertEquals(10.0, s.low1PctMs(), 0.001);
+        assertEquals(10.0, s.worst1PctMeanMs(), 0.001);
         assertEquals(0.0, s.stddevMs(), 0.001);
     }
 
@@ -50,8 +50,8 @@ class BenchmarkStatisticsTest {
         assertEquals(95.0, s.p95Ms(), 0.001);
         // p99: ceil(0.99*100)-1 = 98 → value 99
         assertEquals(99.0, s.p99Ms(), 0.001);
-        // low1% = mean of worst 1 sample (ceil(1)) = 100
-        assertEquals(100.0, s.low1PctMs(), 0.001);
+        // worst1% = mean of worst 1 sample (ceil(1)) = 100
+        assertEquals(100.0, s.worst1PctMeanMs(), 0.001);
     }
 
     @Test
@@ -62,15 +62,15 @@ class BenchmarkStatisticsTest {
     }
 
     @Test
-    void low1PctAveragesWorstTail() {
-        // 200 samples 1..200 → worst 2 samples are 199,200 → low1% = 199.5
+    void worst1PctAveragesWorstTail() {
+        // 200 samples 1..200 → worst 2 samples are 199,200 → worst1% = 199.5
         double[] values = new double[200];
         for (int i = 0; i < 200; i++) {
             values[i] = i + 1;
         }
         BenchmarkStatistics s = BenchmarkStatistics.ofNanos(
                 Arrays.stream(values).mapToLong(v -> (long) (v * 1_000_000.0)).toArray());
-        assertEquals(199.5, s.low1PctMs(), 0.001);
+        assertEquals(199.5, s.worst1PctMeanMs(), 0.001);
     }
 
     @Test

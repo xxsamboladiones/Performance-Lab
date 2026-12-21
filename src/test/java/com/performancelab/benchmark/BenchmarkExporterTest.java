@@ -36,7 +36,7 @@ class BenchmarkExporterTest {
         assertTrue(json.contains("\"serverTick\""));
         assertTrue(json.contains("\"clientLoop\""));
         assertTrue(json.contains("\"p95Ms\""));
-        assertTrue(json.contains("\"low1PctMs\""));
+        assertTrue(json.contains("\"worst1PctMeanMs\""));
     }
 
     @Test

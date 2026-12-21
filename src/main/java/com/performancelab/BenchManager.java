@@ -77,10 +77,20 @@ public final class BenchManager {
     private static String benchTarget = TARGET_ALL;
     private static boolean previousEnabled;
     private static Map<String, Boolean> moduleSnapshot;
+    // Metadata captured during the run: module states must be snapshotted
+    // while each condition is actually applied — buildMetadata() runs after
+    // the restore, so reading ModuleRegistry there would describe the user's
+    // original config instead of what was tested.
+    private static Map<String, Boolean> treatmentModuleStates;
+    private static boolean treatmentStatesCaptured;
+    private static boolean benchModFirst;
     private static UUID reporter;
     private static boolean currentTreatment;
-    private static boolean clientMeasureActive;
-    private static int clientTicks;
+    // Written on the server thread (phase transitions), read/incremented on the
+    // client thread (ClientTickEvents) — must be safely published.
+    private static volatile boolean clientMeasureActive;
+    private static final java.util.concurrent.atomic.AtomicInteger CLIENT_TICKS =
+            new java.util.concurrent.atomic.AtomicInteger();
     private static long measureStartNanos;
     private static final List<PhaseResult> phaseResults = new ArrayList<>();
     private static List<BenchmarkResult> lastResults;
@@ -192,12 +202,15 @@ public final class BenchManager {
         previousEnabled = PerformanceLabConfig.enabled;
         moduleSnapshot = ModuleRegistry.snapshot();
         benchTarget = target;
+        benchModFirst = modFirst;
         ticksPerPhase = ticks;
         repetitions = reps;
         warmupTicks = Math.max(20, ticks / 10);
         phaseResults.clear();
         lastResults = null;
         lastMetadata = null;
+        treatmentModuleStates = null;
+        treatmentStatesCaptured = false;
 
         // Build the phase plan: reps alternating A/B order, mod-first inverts
         // the base order. Each plan entry produces WARMUP + MEASURE.
@@ -226,6 +239,11 @@ public final class BenchManager {
     private static void startPhase(PhasePlan phasePlan) {
         currentTreatment = phasePlan.treatment;
         applyCondition(currentTreatment);
+        if (currentTreatment && !treatmentStatesCaptured) {
+            // Snapshot while the treatment condition is actually applied.
+            treatmentModuleStates = ModuleRegistry.snapshot();
+            treatmentStatesCaptured = true;
+        }
         step = Step.WARMUP;
         ticksLeft = warmupTicks;
     }
@@ -264,7 +282,7 @@ public final class BenchManager {
     private static void beginMeasure() {
         step = Step.MEASURE;
         ticksLeft = ticksPerPhase;
-        clientTicks = 0;
+        CLIENT_TICKS.set(0);
         clientMeasureActive = true;
         pendingTickSink = new ArrayList<>();
         pendingLoopSink = new ArrayList<>();
@@ -290,7 +308,7 @@ public final class BenchManager {
         result.treatment = currentTreatment;
         result.wallNanos = System.nanoTime() - measureStartNanos;
         result.serverTicks = ticksPerPhase;
-        result.clientTicks = clientTicks;
+        result.clientTicks = CLIENT_TICKS.get();
         result.tickSamples.addAll(pendingTickSink);
         result.loopSamples.addAll(pendingLoopSink);
         phaseResults.add(result);
@@ -301,7 +319,7 @@ public final class BenchManager {
     /** Called from the client tick event; counts client ticks during measure phases. */
     public static void onClientTick() {
         if (clientMeasureActive) {
-            clientTicks++;
+            CLIENT_TICKS.incrementAndGet();
         }
     }
 
@@ -378,17 +396,31 @@ public final class BenchManager {
         meta.put("warmupTicks", Integer.toString(warmupTicks));
         meta.put("repetitions", Integer.toString(repetitions));
         meta.put("dimension", benchLevel == null ? "?" : benchLevel.dimension().identifier().toString());
-        meta.put("note", "clientLoop = wall time of Minecraft.runTick per iteration; "
+        meta.put("phaseOrderInitial", benchModFirst ? "mod-first" : "vanilla-first");
+        meta.put("phaseOrderNote", "phase order alternates every repetition");
+        meta.put("note", "baseline = master switch off (all modules inert) with tick/frame instrumentation active; "
+                + "clientLoop = wall time of Minecraft.runTick per iteration; "
                 + "NOT GPU frame time and does NOT include GPU execution or pure VSync wait");
-        StringBuilder modules = new StringBuilder();
-        for (var m : ModuleRegistry.all()) {
-            if (modules.length() > 0) {
-                modules.append(';');
-            }
-            modules.append(m.id()).append('=').append(m.isEnabled() ? "on" : "off");
-        }
-        meta.put("moduleStates", modules.toString());
+        // moduleSnapshot holds the user's pre-bench config (baseline context);
+        // treatmentModuleStates holds what was actually enabled during
+        // treatment phases. Both were captured before the restore.
+        meta.put("moduleStates.userConfigBeforeBench", moduleStatesString(moduleSnapshot));
+        meta.put("moduleStates.treatment", moduleStatesString(treatmentModuleStates));
         return meta;
+    }
+
+    private static String moduleStatesString(Map<String, Boolean> states) {
+        if (states == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Boolean> e : states.entrySet()) {
+            if (sb.length() > 0) {
+                sb.append(';');
+            }
+            sb.append(e.getKey()).append('=').append(e.getValue() ? "on" : "off");
+        }
+        return sb.toString();
     }
 
     private static String formatReport() {
@@ -448,7 +480,7 @@ public final class BenchManager {
             source.sendSuccess(() -> Component.literal(
                     "PerformanceLab: benchmark exported to " + path), false);
             return 1;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             PerformanceLab.LOGGER.warn("Failed to export benchmark", e);
             source.sendFailure(Component.literal("PerformanceLab: failed to write export: " + e.getMessage()));
             return 0;

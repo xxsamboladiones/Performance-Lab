@@ -38,6 +38,18 @@ public final class PregenManager {
     private static final int MAX_TICKET_HOLD_TICKS = 600;
     /** Global cap on simultaneously force-loaded pregen chunks across all tasks. */
     private static final int MAX_OUTSTANDING_TICKETS = 384;
+    /**
+     * Dedicated ticket type for pregen. TicketStorage matches tickets by
+     * TicketType <em>reference</em> (isTicketSameTypeAndLevel uses ==), so this
+     * instance can never collide with vanilla TicketType.FORCED or player
+     * tickets — releasing a pregen ticket cannot remove a /forceloaded chunk.
+     * Flags: LOADING | SIMULATION | CAN_EXPIRE_IF_UNLOADED. PERSIST is
+     * deliberately absent so pregen chunks are not marked force-loaded and
+     * saved indefinitely; timeout 0 means the ticket never self-expires — the
+     * task deadline in {@link PendingRelease} handles cleanup instead.
+     */
+    private static final TicketType PREGEN_TICKET = new TicketType(0L,
+            TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED);
     /** Permission required to start a pregen task (COMMANDS_MODERATOR). */
     private static final net.minecraft.server.permissions.Permission REQUIRED_PERMISSION =
             net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR;
@@ -223,7 +235,7 @@ public final class PregenManager {
 
     private static void releaseTask(PregenTask task) {
         for (PendingRelease pending : task.pendingReleases) {
-            pending.level().getChunkSource().removeTicketWithRadius(TicketType.FORCED, pending.pos(), 0);
+            pending.level().getChunkSource().removeTicketWithRadius(PREGEN_TICKET, pending.pos(), 0);
         }
         task.pendingReleases.clear();
     }
@@ -273,11 +285,11 @@ public final class PregenManager {
             while (rel.hasNext()) {
                 PendingRelease pending = rel.next();
                 if (pending.level().hasChunk(pending.pos().x(), pending.pos().z())) {
-                    pending.level().getChunkSource().removeTicketWithRadius(TicketType.FORCED, pending.pos(), 0);
+                    pending.level().getChunkSource().removeTicketWithRadius(PREGEN_TICKET, pending.pos(), 0);
                     task.completed++;
                     rel.remove();
                 } else if (pending.deadlineGameTime() <= now) {
-                    pending.level().getChunkSource().removeTicketWithRadius(TicketType.FORCED, pending.pos(), 0);
+                    pending.level().getChunkSource().removeTicketWithRadius(PREGEN_TICKET, pending.pos(), 0);
                     task.failed++;
                     rel.remove();
                 }
@@ -288,7 +300,7 @@ public final class PregenManager {
             int budget = Math.min(CHUNKS_PER_TICK, Math.max(0, MAX_OUTSTANDING_TICKETS - outstandingTickets()));
             while (budget > 0 && task.cursor < task.queue.size()) {
                 ChunkPos pos = task.queue.get(task.cursor++);
-                task.level.getChunkSource().addTicketWithRadius(TicketType.FORCED, pos, 0);
+                task.level.getChunkSource().addTicketWithRadius(PREGEN_TICKET, pos, 0);
                 task.pendingReleases.add(new PendingRelease(task.level, pos, now + MAX_TICKET_HOLD_TICKS));
                 budget--;
             }

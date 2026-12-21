@@ -5,9 +5,9 @@ import java.util.Arrays;
 /**
  * Descriptive statistics over a sample set, all times expressed in
  * milliseconds. Computes mean, median (p50), p95, p99, min, max, population
- * standard deviation and "1% low" — the mean of the worst 1% of samples,
- * the same convention Minecraft-style frametime analysis uses (higher is
- * worse; it is a time, not a framerate).
+ * standard deviation and "worst 1% mean" — the mean of the worst 1% of
+ * samples. Named worst1PctMeanMs (not "1% low FPS") because the value is a
+ * time in milliseconds where higher is worse, not a framerate.
  */
 public record BenchmarkStatistics(
         int samples,
@@ -18,7 +18,7 @@ public record BenchmarkStatistics(
         double minMs,
         double maxMs,
         double stddevMs,
-        double low1PctMs) {
+        double worst1PctMeanMs) {
 
     private static final double NANOS_PER_MS = 1_000_000.0;
 
@@ -92,7 +92,7 @@ public record BenchmarkStatistics(
             return "no data";
         }
         return String.format(
-                "avg %.2f / med %.2f / p95 %.2f / p99 %.2f / 1%%low %.2f / max %.2f ms (n=%d, sd %.2f)",
-                meanMs, medianMs, p95Ms, p99Ms, low1PctMs, maxMs, samples, stddevMs);
+                "avg %.2f / med %.2f / p95 %.2f / p99 %.2f / worst1%% %.2f / max %.2f ms (n=%d, sd %.2f)",
+                meanMs, medianMs, p95Ms, p99Ms, worst1PctMeanMs, maxMs, samples, stddevMs);
     }
 }

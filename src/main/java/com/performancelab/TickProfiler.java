@@ -26,29 +26,36 @@ public final class TickProfiler {
 
     private static final Map<ServerLevel, Stats> STATS = new WeakHashMap<>();
 
-    // Benchmark collection state. Server thread only.
-    private static ServerLevel collectLevel;
-    private static List<Long> collectSink;
+    // Benchmark collection state. All access is confined to the server thread
+    // (ServerLevel.tick, server tick events, commands); fields are volatile so
+    // the lock-free read in record() is still safely published.
+    private static volatile ServerLevel collectLevel;
+    private static volatile List<Long> collectSink;
 
     private TickProfiler() {
     }
 
     /** Starts appending tick durations (nanos) of {@code level} into {@code sink}. */
-    public static synchronized void startCollecting(ServerLevel level, List<Long> sink) {
-        collectLevel = level;
+    public static void startCollecting(ServerLevel level, List<Long> sink) {
         collectSink = sink;
+        collectLevel = level;
     }
 
-    public static synchronized void stopCollecting() {
-        collectLevel = null;
+    public static void stopCollecting() {
         collectSink = null;
+        collectLevel = null;
     }
 
-    public static synchronized boolean isCollecting() {
+    public static boolean isCollecting() {
         return collectSink != null;
     }
 
-    public static synchronized void record(ServerLevel level, long nanos) {
+    /**
+     * Hot path — called once per ServerLevel tick. Deliberately unsynchronized:
+     * every caller runs on the server thread, and the rolling-window stats must
+     * not pay a monitor cost on every tick even when no benchmark is active.
+     */
+    public static void record(ServerLevel level, long nanos) {
         List<Long> sink = collectSink;
         if (sink != null && level == collectLevel) {
             sink.add(nanos);
@@ -64,7 +71,8 @@ public final class TickProfiler {
         }
     }
 
-    public static synchronized void report(ServerLevel level, StringBuilder out) {
+    /** Server thread only — same confinement as {@link #record}. */
+    public static void report(ServerLevel level, StringBuilder out) {
         Stats s = STATS.get(level);
         if (s == null || s.filled == 0) {
             out.append("  ").append(level.dimension().identifier()).append(": no data");
@@ -85,11 +93,11 @@ public final class TickProfiler {
                 .append(" (last ").append(s.filled).append(" ticks)");
     }
 
-    public static synchronized int levelCount() {
+    public static int levelCount() {
         return STATS.size();
     }
 
-    public static synchronized Iterator<ServerLevel> levels() {
+    public static Iterator<ServerLevel> levels() {
         return STATS.keySet().iterator();
     }
 }

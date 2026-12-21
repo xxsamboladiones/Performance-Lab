@@ -101,8 +101,10 @@ public final class ModuleRegistry {
         // --- Block entities ---
         register("blockentities.cull-distance", "Block entity cull distance",
                 "Skips render-state extraction for block entities beyond min(blockEntityCullDistance, "
-                        + "renderer view distance). 0 disables (vanilla).",
-                ModuleCategory.BLOCK_ENTITIES, false, true, null);
+                        + "renderer view distance). Experimental and OFF by default: culling at a fixed "
+                        + "distance can hide block entities that renderers with larger view distances "
+                        + "would draw. Enable only after visual validation.",
+                ModuleCategory.BLOCK_ENTITIES, true, false, null);
         register("blockentities.frustum-culling", "Block entity frustum culling",
                 "Frustum-culls block entities using the block outline shape plus a margin. "
                         + "Experimental: custom-rendered block entities may still pop in/out.",
@@ -261,6 +263,8 @@ public final class ModuleRegistry {
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> moduleCommand() {
         return Commands.literal("module")
+                .requires(source -> source.permissions()
+                        .hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR))
                 .then(Commands.argument("id", StringArgument.string())
                         .then(Commands.literal("on")
                                 .executes(ctx -> setModule(ctx.getSource(),
