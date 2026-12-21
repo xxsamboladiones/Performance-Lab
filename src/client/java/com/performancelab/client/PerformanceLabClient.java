@@ -14,5 +14,7 @@ public class PerformanceLabClient implements ClientModInitializer {
                 .register((chunk, world) -> WorldVersion.bump());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_UNLOAD
                 .register((chunk, world) -> WorldVersion.bump());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
+                .register(client -> com.performancelab.BenchManager.onClientTick());
     }
 }

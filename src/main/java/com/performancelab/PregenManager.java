@@ -34,13 +34,15 @@ public final class PregenManager {
     private static final int MAX_ACTIVE_TASKS = 4;
     /** Chunks forced per task per server tick. */
     private static final int CHUNKS_PER_TICK = 32;
-    /** Game ticks a chunk stays force-loaded after its ticket is added. */
-    private static final int TICKET_HOLD_TICKS = 10;
+    /** Fallback deadline: release the ticket anyway if the chunk never reports loaded. */
+    private static final int MAX_TICKET_HOLD_TICKS = 600;
+    /** Global cap on simultaneously force-loaded pregen chunks across all tasks. */
+    private static final int MAX_OUTSTANDING_TICKETS = 384;
     /** Permission required to start a pregen task (COMMANDS_MODERATOR). */
     private static final net.minecraft.server.permissions.Permission REQUIRED_PERMISSION =
             net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR;
 
-    private record PendingRelease(ServerLevel level, ChunkPos pos, long releaseAtGameTime) {
+    private record PendingRelease(ServerLevel level, ChunkPos pos, long deadlineGameTime) {
     }
 
     private static final class PregenTask {
@@ -73,8 +75,10 @@ public final class PregenManager {
             }));
         }
 
-        boolean isOwnedBy(UUID id) {
-            return owner != null && owner.equals(id);
+        boolean isOwnedBy(UUID callerId) {
+            // A null owner means the task was started by a non-player source
+            // (console/command block); only another non-player source owns it.
+            return owner == null ? callerId == null : owner.equals(callerId);
         }
     }
 
@@ -238,6 +242,14 @@ public final class PregenManager {
         }
     }
 
+    private static int outstandingTickets() {
+        int total = 0;
+        for (PregenTask task : TASKS) {
+            total += task.pendingReleases.size();
+        }
+        return total;
+    }
+
     private static void onServerTick(MinecraftServer server) {
         if (TASKS.isEmpty()) {
             return;
@@ -247,22 +259,25 @@ public final class PregenManager {
         while (it.hasNext()) {
             PregenTask task = it.next();
 
-            // Release tickets whose hold time elapsed.
+            // Release tickets once the chunk reports fully loaded, or when the
+            // fallback deadline hits (covers chunks that fail to generate).
             Iterator<PendingRelease> rel = task.pendingReleases.iterator();
             while (rel.hasNext()) {
                 PendingRelease pending = rel.next();
-                if (pending.releaseAtGameTime() <= now) {
+                if (pending.level().hasChunk(pending.pos().x(), pending.pos().z())
+                        || pending.deadlineGameTime() <= now) {
                     pending.level().getChunkSource().removeTicketWithRadius(TicketType.FORCED, pending.pos(), 0);
                     rel.remove();
                 }
             }
 
-            // Force the next batch of chunks.
-            int budget = CHUNKS_PER_TICK;
+            // Force the next batch of chunks, bounded by a global outstanding
+            // ticket budget shared across all tasks.
+            int budget = Math.min(CHUNKS_PER_TICK, Math.max(0, MAX_OUTSTANDING_TICKETS - outstandingTickets()));
             while (budget > 0 && task.cursor < task.queue.size()) {
                 ChunkPos pos = task.queue.get(task.cursor++);
                 task.level.getChunkSource().addTicketWithRadius(TicketType.FORCED, pos, 0);
-                task.pendingReleases.add(new PendingRelease(task.level, pos, now + TICKET_HOLD_TICKS));
+                task.pendingReleases.add(new PendingRelease(task.level, pos, now + MAX_TICKET_HOLD_TICKS));
                 budget--;
             }
 

@@ -27,32 +27,32 @@ public final class PerformanceLabConfig {
     public static final boolean DEFAULT_ENABLED = true;
 
     /** Master switch: false disables every optimization (vanilla behavior). */
-    public static boolean enabled = DEFAULT_ENABLED;
+    public static volatile boolean enabled = DEFAULT_ENABLED;
 
     /** Particles farther than this (blocks) are dropped at spawn and removed during tick. 0 or less disables. */
-    public static double particleCullDistance = DEFAULT_PARTICLE_CULL_DISTANCE;
+    public static volatile double particleCullDistance = DEFAULT_PARTICLE_CULL_DISTANCE;
     /** Particles farther than this (blocks) stop simulating physics and only age. 0 or less disables. */
-    public static double particleTickDistance = DEFAULT_PARTICLE_TICK_DISTANCE;
+    public static volatile double particleTickDistance = DEFAULT_PARTICLE_TICK_DISTANCE;
     /** Global particle spawn density multiplier (1.0 = vanilla). */
-    public static double particleDensity = DEFAULT_PARTICLE_DENSITY;
+    public static volatile double particleDensity = DEFAULT_PARTICLE_DENSITY;
     /** FPS cap while the window is unfocused (Dynamic FPS-like). 0 or less disables. */
-    public static int dynamicFpsLimit = DEFAULT_DYNAMIC_FPS_LIMIT;
+    public static volatile int dynamicFpsLimit = DEFAULT_DYNAMIC_FPS_LIMIT;
     /** Calls between animated-texture frame cycles (Sodium Extra-like). 1 = vanilla. */
-    public static int animatedTextureTickInterval = DEFAULT_ANIMATED_TEXTURE_TICK_INTERVAL;
+    public static volatile int animatedTextureTickInterval = DEFAULT_ANIMATED_TEXTURE_TICK_INTERVAL;
     /** Max light-propagation entries processed per engine per tick (ScalableLux-like). 0 or less = unlimited. */
-    public static int lightPropagationBudget = DEFAULT_LIGHT_PROPAGATION_BUDGET;
+    public static volatile int lightPropagationBudget = DEFAULT_LIGHT_PROPAGATION_BUDGET;
     /** Defer per-packet Netty flushes; Connection.tick flushes once per tick instead (Krypton-like). */
-    public static boolean packetBatching = DEFAULT_PACKET_BATCHING;
+    public static volatile boolean packetBatching = DEFAULT_PACKET_BATCHING;
     /** Drop duplicate pending redstone neighbor updates (Alternate Current-like). */
-    public static boolean redstoneUpdateDedup = DEFAULT_REDSTONE_UPDATE_DEDUP;
+    public static volatile boolean redstoneUpdateDedup = DEFAULT_REDSTONE_UPDATE_DEDUP;
     /** Cache weather column layout instead of rebuilding it every frame (Sodium-like). */
-    public static boolean cacheWeatherColumns = DEFAULT_CACHE_WEATHER_COLUMNS;
+    public static volatile boolean cacheWeatherColumns = DEFAULT_CACHE_WEATHER_COLUMNS;
     /** Base entity render-cull distance in blocks (Entity Culling-like). 64 = vanilla, 0 or less disables override. */
-    public static double entityCullDistance = DEFAULT_ENTITY_CULL_DISTANCE;
+    public static volatile double entityCullDistance = DEFAULT_ENTITY_CULL_DISTANCE;
     /** Block entity render-cull distance in blocks (More Culling-like). 0 or less disables (vanilla). */
-    public static double blockEntityCullDistance = DEFAULT_BLOCK_ENTITY_CULL_DISTANCE;
+    public static volatile double blockEntityCullDistance = DEFAULT_BLOCK_ENTITY_CULL_DISTANCE;
     /** Frustum-cull block entities outside the camera view (Enhanced Block Entities-like). Disabled by default pending visual parity testing. */
-    public static boolean blockEntityFrustumCulling = DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING;
+    public static volatile boolean blockEntityFrustumCulling = DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING;
 
     private PerformanceLabConfig() {
     }
