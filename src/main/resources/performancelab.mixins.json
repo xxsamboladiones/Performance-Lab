@@ -12,8 +12,6 @@
     "EntityCullingMixin",
     "LevelTicksMixin",
     "GradientNoiseLutMixin",
-    "LightEngineBudgetMixin",
-    "LayerLightSectionStorageAccessor",
     "PacketBatchingMixin",
     "ServerLevelTickProfilerMixin"
   ],

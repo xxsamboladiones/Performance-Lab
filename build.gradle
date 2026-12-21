@@ -18,7 +18,7 @@ loom {
     splitEnvironmentSourceSets()
 
     mods {
-        "turbotune" {
+        "performancelab" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }

@@ -3,9 +3,11 @@
   "id": "performancelab",
   "version": "${version}",
   "name": "Performance Lab",
-  "description": "Unified performance optimization mod for Fabric (inspired by Sodium, Lithium, FerriteCore, ModernFix, ImmediatelyFast, BadOptimizations, Entity Culling, More Culling, Enhanced Block Entities, Particle Core, Dynamic FPS, Sodium Extra, C2ME, Noisium, ScalableLux, Chunky, Krypton, Alternate Current, Spark, Debugify)",
+  "description": "A unified Fabric performance mod with independently configurable, behavior-conscious optimizations.",
   "authors": ["Performance Lab Team"],
-  "contact": {},
+  "contact": {
+    "sources": "https://github.com/xxsamboladiones/Performance-Lab"
+  },
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
@@ -20,6 +22,6 @@
     "fabricloader": ">=0.20.1",
     "minecraft": "~26.4.1",
     "java": ">=25",
-    "fabric-api": "*"
+    "fabric-api": ">=0.170.0+26.4.1"
   }
 }

@@ -29,8 +29,8 @@ safe, targeted mixins with per-feature configuration.
 | Noisium | 256-entry LUT for noise permutation lookups |
 | ScalableLux | Caps light propagation per tick (`lightPropagationBudget` = 4096) |
 | Chunky | `/performancelab pregen` command (see below) |
-| Krypton | Batches Netty packet flushes to once per tick (`packetBatching`) |
-| Alternate Current | Drops duplicate pending redstone neighbor updates (`redstoneUpdateDedup`) |
+| Krypton | Experimental packet batching (disabled by default) |
+| Alternate Current | Experimental pending-update deduplication (disabled by default) |
 | Spark | `/performancelab ticks` tick-time profiler (see below) |
 | Debugify | Skips debug gizmo extraction when no debug renderers are enabled |
 
@@ -85,8 +85,7 @@ Drop the built jar into `mods/` together with Fabric Loader and Fabric API.
 ## Testing notes
 
 Not yet runtime-tested. Options worth validating in-game first:
-`packetBatching` (network timing), `redstoneUpdateDedup` (redstone behavior),
-`lightPropagationBudget` (light propagation speed after large changes).
+`packetBatching`, `redstoneUpdateDedup`, and light propagation changes require dedicated parity tests. They are disabled or returned to vanilla defaults until those tests exist.
 
 ## License
 

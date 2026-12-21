@@ -20,11 +20,11 @@ public final class PerformanceLabConfig {
     /** Calls between animated-texture frame cycles (Sodium Extra-like). 1 = vanilla. */
     public static int animatedTextureTickInterval = 1;
     /** Max light-propagation entries processed per engine per tick (ScalableLux-like). 0 or less = unlimited. */
-    public static int lightPropagationBudget = 4096;
+    public static int lightPropagationBudget = 0;
     /** Defer per-packet Netty flushes; Connection.tick flushes once per tick instead (Krypton-like). */
-    public static boolean packetBatching = true;
+    public static boolean packetBatching = false;
     /** Drop duplicate pending redstone neighbor updates (Alternate Current-like). */
-    public static boolean redstoneUpdateDedup = true;
+    public static boolean redstoneUpdateDedup = false;
     /** Particles farther than this (blocks) stop simulating physics and only age. */
     public static double particleTickDistance = 32.0;
     /** Global particle spawn density multiplier (1.0 = vanilla). */
@@ -32,7 +32,7 @@ public final class PerformanceLabConfig {
     /** Cache weather column layout instead of rebuilding it every frame (Sodium-like). */
     public static boolean cacheWeatherColumns = true;
     /** Ticks between full fluid scans for stationary dry entities (Lithium-like). 1 = vanilla. */
-    public static int fluidScanInterval = 2;
+    public static int fluidScanInterval = 1;
     /** Base entity render-cull distance in blocks (Entity Culling-like). 64 = vanilla, 0 or less disables override. */
     public static double entityCullDistance = 64.0;
     /** Block entity render-cull distance in blocks (More Culling-like). 0 or less disables (vanilla). */
@@ -58,13 +58,13 @@ public final class PerformanceLabConfig {
         dynamicFpsLimit = (int) getDouble(props, "dynamicFpsLimit", dynamicFpsLimit);
         animatedTextureTickInterval = (int) getDouble(props, "animatedTextureTickInterval", animatedTextureTickInterval);
         lightPropagationBudget = (int) getDouble(props, "lightPropagationBudget", lightPropagationBudget);
-        packetBatching = Boolean.parseBoolean(props.getProperty("packetBatching", "true"));
-        redstoneUpdateDedup = Boolean.parseBoolean(props.getProperty("redstoneUpdateDedup", "true"));
+        packetBatching = getBoolean(props, "packetBatching", packetBatching);
+        redstoneUpdateDedup = getBoolean(props, "redstoneUpdateDedup", redstoneUpdateDedup);
         cacheWeatherColumns = getBoolean(props, "cacheWeatherColumns", cacheWeatherColumns);
         fluidScanInterval = (int) getDouble(props, "fluidScanInterval", fluidScanInterval);
         entityCullDistance = getDouble(props, "entityCullDistance", entityCullDistance);
         blockEntityCullDistance = getDouble(props, "blockEntityCullDistance", blockEntityCullDistance);
-        blockEntityFrustumCulling = Boolean.parseBoolean(props.getProperty("blockEntityFrustumCulling", "true"));
+        blockEntityFrustumCulling = getBoolean(props, "blockEntityFrustumCulling", blockEntityFrustumCulling);
         save();
     }
 
@@ -79,7 +79,12 @@ public final class PerformanceLabConfig {
             return fallback;
         }
         try {
-            return Double.parseDouble(v.trim());
+            double parsed = Double.parseDouble(v.trim());
+            if (!Double.isFinite(parsed)) {
+                PerformanceLab.LOGGER.warn("Non-finite config value for {}", key);
+                return fallback;
+            }
+            return parsed;
         } catch (NumberFormatException e) {
             PerformanceLab.LOGGER.warn("Invalid value for {}: '{}'", key, v);
             return fallback;
