@@ -1,118 +1,165 @@
 # Performance Lab
 
 A single Fabric mod for **Minecraft 26.4.1** that bundles performance
-optimizations inspired by 20 well-known performance mods — implemented as
-safe, targeted mixins with per-feature configuration.
+optimizations behind a modular, individually configurable, measurable
+architecture — implemented as targeted mixins with per-module state,
+validated configuration and a built-in benchmark lab.
 
-> **Honest scope note:** this is *not* a reimplementation of Sodium's renderer,
-> C2ME's chunk parallelization, ScalableLux's light engine, or Spark's sampler.
-> Each module below delivers the viable, behavior-preserving subset of its
-> inspiration, controllable via `config/performancelab.properties`.
->
-> **Reverted modules:** the Lithium fluid-scan throttle was removed — skipping
-> ticks delayed fluid/eye-in-fluid detection for stationary entities. The
-> ScalableLux light-propagation budget mixin was also removed; its config key
-> is kept as a reserved no-op until a validated reimplementation exists.
+> **Honest scope note:** this is *not* a reimplementation of Sodium's
+> renderer, C2ME's chunk parallelization, ScalableLux's light engine, or
+> Spark's sampler. Each module delivers a viable, behavior-conscious subset
+> of its inspiration. No performance claim is made without a reproducible
+> benchmark (`/performancelab bench`).
+
+## Architecture
+
+```
+com.performancelab
+├── PerformanceLab.java          # entrypoint, /performancelab status
+├── config/PerformanceLabConfig  # typed params + validation + persistence
+├── module/
+│   ├── ModuleRegistry           # 18 modules, module.<id> config keys
+│   ├── PerformanceModule        # id/name/description/category/state
+│   └── ModuleCategory
+├── benchmark/
+│   ├── BenchmarkStatistics      # mean/median/p95/p99/stddev/1% low
+│   ├── BenchmarkResult          # per-condition aggregate
+│   └── BenchmarkExporter        # JSON + CSV export
+├── BenchManager                 # A/B + per-module bench, reps, ordering
+├── TickProfiler                 # per-level tick window + bench sink
+├── PregenManager                # bounded chunk pre-generation tasks
+├── WorldVersion                 # invalidation counter for world caches
+├── mixin/                       # common (server-safe) mixins
+└── client/ (src/client)         # client-only entrypoint, profiler, mixins
+```
+
+Every behavioral mixin consults `ModuleRegistry.isActive(id)`, which
+requires **both** the global `enabled` switch and the module flag. Client
+mixins live in `src/client` and the `client` section of the mixin config —
+nothing client-only loads on a dedicated server.
 
 ## Modules
 
-| Module | What it does |
-|--------|--------------|
-| Sodium | Caches weather column layout instead of rebuilding it every frame |
-| FerriteCore | Avoids unnecessary `PatchedDataComponentMap` copies |
-| ModernFix | Skips no-op data-fixer passes when versions already match |
-| ImmediatelyFast | Caches `StringSplitter` width lookups per font (bounded LRU) |
-| BadOptimizations | Caches team display-name resolution (`PlayerTeam`) |
-| Entity Culling | Configurable entity cull distance (`entityCullDistance`, vanilla = 64) |
-| More Culling | Distance-culls block entity render-state extraction (`blockEntityCullDistance`, capped by each renderer's own view distance) |
-| Enhanced Block Entities | Frustum-culls block entities (`blockEntityFrustumCulling`) |
-| Particle Core | Removes particles beyond `particleCullDistance` (96) during tick |
-| Dynamic FPS | Caps FPS while the window is unfocused (`dynamicFpsLimit` = 15) |
-| Sodium Extra | Throttles animated-texture frame cycling (`animatedTextureTickInterval`) |
-| C2ME | Skips the scheduled-tick container scan when empty |
-| Noisium | 256-entry LUT for noise permutation lookups |
-| Chunky | `/performancelab pregen` command (see below) |
-| Krypton | Experimental packet batching (disabled by default) |
-| Alternate Current | Experimental pending-update deduplication (disabled by default) |
-| Spark | `/performancelab ticks` tick-time profiler (see below) |
-| Debugify | Skips debug gizmo extraction when no debug renderers are enabled |
+| Module id | Category | Default | Notes |
+|-----------|----------|---------|-------|
+| `particles.cull-distance` | particles | on* | Drops particles beyond `particleCullDistance` (default **0 = off** — visual trade-off) |
+| `particles.tick-distance` | particles | on* | Particles beyond `particleTickDistance` only age (default **0 = off**) |
+| `particles.density` | particles | on* | Spawn density multiplier (default **1.0 = no-op**) |
+| `entities.cull-distance` | entities | on | Replaces vanilla 64-block entity cull (`entityCullDistance`) |
+| `blockentities.cull-distance` | block entities | on | Skips BE render-state extraction; capped by each renderer's view distance |
+| `blockentities.frustum-culling` | block entities | **off, experimental** | Frustum-culls BEs via outline shape + margin |
+| `world.datafix-skip` | world | **off, experimental** | Skips DFU when versions match — same-version fixes, if any, would be skipped |
+| `world.tick-empty-skip` | world | on | Skips `sortContainersToTick` on empty map (verified no-op) |
+| `worldgen.noise-lut` | worldgen | on | 256-entry LUT for `GradientNoise.permute` (verified bit-identical) |
+| `rendering.weather-cache` | rendering | on | Caches rain/snow columns; invalidated on block change, chunk load/unload, world change |
+| `rendering.string-width-cache` | rendering | on | Per-font bounded LRU for `StringSplitter.stringWidth` |
+| `rendering.animated-textures` | rendering | on | `animatedTextureTickInterval` throttle (1 = vanilla) |
+| `rendering.dynamic-fps` | rendering | on | FPS cap while unfocused (`dynamicFpsLimit` = 15, 0 = off) |
+| `rendering.debug-gizmos` | rendering | on | Skips `emitGizmos` when no debug renderers are enabled |
+| `memory.component-map-equals` | memory | on | Fast `PatchedDataComponentMap.equals` on shared prototypes |
+| `memory.player-team-cache` | memory | on | Caches `PlayerTeam.getFormattedDisplayName` |
+| `networking.packet-batching` | networking | **off, experimental** | Defers Netty flushes to once per tick; handshake/login/disconnect untested |
+| `redstone.update-dedup` | redstone | **off, experimental** | Drops duplicate pending neighbor updates; ordering parity unproven |
+
+\* "on" only means the module flag is enabled — modules whose parameter
+defaults are neutral (0 distance, 1.0 density, 1 interval) are no-ops until
+you tune the parameter.
 
 ## Commands
 
-All `/performancelab pregen` commands require **moderator permissions or
-higher** and are processed as bounded tasks (max 4 active, 32 chunks/tick,
-radius capped at 64):
+| Command | Description |
+|---------|-------------|
+| `/performancelab status` | Master switch, active module count, bench state |
+| `/performancelab modules` | List all modules with state/category/experimental flag |
+| `/performancelab module <id> on\|off` | Toggle one module (suggestions provided) |
+| `/performancelab ticks` | Avg/worst tick time per dimension (last 128 ticks) |
+| `/performancelab bench [ticks] [mod-first] [reps <n>]` | A/B benchmark, all modules |
+| `/performancelab bench module <id\|all> [ticks] [mod-first] [reps <n>]` | Benchmark a single module vs vanilla |
+| `/performancelab bench cancel` | Abort a running benchmark |
+| `/performancelab export json\|csv` | Export the last benchmark report |
+| `/performancelab pregen <radius> [center]` | Start bounded chunk pre-generation (moderator+) |
+| `/performancelab pregen list` | Tasks with real progress (`done/inflight/failed`) |
+| `/performancelab pregen cancel <id>` | Cancel a task (owner or admin) |
+| `/performancelab pregen clear` | Cancel your tasks in this dimension |
 
-- `/performancelab pregen <radius> [center]` — starts a task that
-  progressively force-loads (and generates) chunks in a square around the
-  command source or a given position, then releases each ticket.
-- `/performancelab pregen list` — shows active tasks with progress.
-- `/performancelab pregen cancel <id>` — cancels a task (owner, or admin for
-  any task).
-- `/performancelab pregen clear` — cancels all of **your** tasks in the
-  current dimension.
-- `/performancelab ticks` — shows average and worst tick time per dimension
-  over the last 128 ticks (mini profiler).
-- `/performancelab bench [ticks] [mod-first]` — A/B benchmark (requires
-  moderator permissions): measures average server tick time, client tick
-  rate and render frame time (ms/frame ≈ FPS) with the mod fully disabled
-  vs enabled (default 400 ticks per phase, min 40, max 20000). Default order
-  is vanilla first; pass `mod-first` to reverse the phase order — alternate
-  it across runs to cancel warm-up bias. Run it under load for meaningful
-  deltas.
+Bench defaults: 400 ticks/phase, 1 rep, vanilla-first order. Phase order
+**alternates automatically every rep** to cancel warm-up bias. Per-module
+benchmarks disable every other module during the treatment phase and
+restore all module states afterwards, including on abort.
+
+## Benchmark methodology
+
+- **Server tick time**: raw per-tick `ServerLevel.tick()` durations (ns),
+  aggregated per condition across reps → mean, median, p95, p99, min, max,
+  stddev, 1% low.
+- **Client loop time**: wall time of `Minecraft.runTick` per iteration.
+  This is **not GPU frame time** — it excludes GPU execution and pure
+  VSync wait. Do not interpret it as GPU-bound performance.
+- **Observed tick rates** use real elapsed wall time, not nominal 20 t/s.
+- Warmup of `max(20, ticks/10)` runs before each measure phase.
+- Exports include MC/mod/Java versions, module states, ticks, reps and
+  dimension for reproduction.
+
+Suggested protocol: join a world, wait ~1 minute for chunks to settle,
+stay in a representative scene, then e.g.
+`/performancelab bench 1500 reps 3` — or per-module:
+`/performancelab bench module rendering.weather-cache 800 reps 3`.
 
 ## Configuration
 
-`config/performancelab.properties` is generated on first run. All values are
-validated on load: non-numeric, non-finite (NaN/Infinity) and out-of-range
-entries fall back to defaults or are clamped, with a warning in the log.
-Integer keys are parsed strictly — fractional values are rejected.
+`config/performancelab.properties` — validated on load (strict integers,
+finite doubles, clamped ranges, `module.<id>` per-module flags). Old keys
+(`packetBatching`, `redstoneUpdateDedup`, `cacheWeatherColumns`,
+`blockEntityFrustumCulling`) are still honored as fallbacks for modules
+that replaced them.
 
 | Key | Default | Range | Description |
 |-----|---------|-------|-------------|
-| `enabled` | `true` | bool | Master switch — `false` disables every optimization (vanilla behavior) |
-| `particleCullDistance` | `96.0` | 0–4096 | Particles beyond this distance are dropped/removed (0 = vanilla) |
-| `particleTickDistance` | `32.0` | 0–4096 | Particles beyond this stop simulating physics (0 = off) |
-| `particleDensity` | `1.0` | 0–64 | Global particle spawn density multiplier |
-| `cacheWeatherColumns` | `true` | bool | Cache weather column layout |
-| `entityCullDistance` | `64.0` | 0–4096 | Base entity render-cull distance (vanilla = 64) |
-| `blockEntityCullDistance` | `64.0` | 0–4096 | Block entity cull distance; effective distance never exceeds each renderer's own view distance (0 = vanilla) |
-| `blockEntityFrustumCulling` | `false` | bool | Frustum-cull block entities using real block-outline bounds (disabled pending visual parity testing) |
+| `enabled` | `true` | bool | Master switch — `false` = vanilla behavior |
+| `particleCullDistance` | `0.0` | 0–4096 | Particle cull distance (0 = off) |
+| `particleTickDistance` | `0.0` | 0–4096 | Particle physics-freeze distance (0 = off) |
+| `particleDensity` | `1.0` | 0–64 | Particle spawn density (1.0 = vanilla) |
 | `dynamicFpsLimit` | `15` | 0–1000 | FPS cap while unfocused (0 = off) |
 | `animatedTextureTickInterval` | `1` | 1–1000 | Calls between animated texture cycles (1 = vanilla) |
-| `lightPropagationBudget` | `0` | 0–1000000 | Reserved — no effect until the ScalableLux subset is reimplemented |
-| `packetBatching` | `false` | bool | Batch Netty flushes to once per tick (experimental) |
-| `redstoneUpdateDedup` | `false` | bool | Drop duplicate pending redstone updates (experimental) |
+| `entityCullDistance` | `64.0` | 0–4096 | Entity cull distance (64 = vanilla, 0 = off) |
+| `blockEntityCullDistance` | `64.0` | 0–4096 | BE cull distance; never exceeds renderer view distance (0 = off) |
+| `module.<id>` | per module | bool | Per-module enable flag |
+
+## Known limitations
+
+- Benchmarks measure a single dimension's server tick plus the local
+  client's loop; they do not cover dedicated-server networking, GPU time,
+  or multi-player load.
+- `blockentities.frustum-culling`, `networking.packet-batching`,
+  `redstone.update-dedup` and `world.datafix-skip` are experimental and
+  default off pending parity testing.
+- Particle distance/density options change visuals by design — they are
+  opt-in, not transparent optimizations.
+- The Lithium fluid-scan throttle and ScalableLux light budget were
+  removed for correctness; they may return as validated modules later.
 
 ## Requirements
 
-- Minecraft **26.4.1**
-- Fabric Loader **0.20.1+**
-- Fabric API **0.170.0+26.4.1**
-- Java **25+**
+- Minecraft **26.4.1**, Fabric Loader **0.20.1+**, Fabric API
+  **0.170.0+26.4.1**, Java **25+**
 
-## Building
-
-Requires Gradle 9.9+ and Java 25:
+## Building & testing
 
 ```bash
-gradle build      # jar + javadoc + sources
-gradle test       # unit tests (config validation, bounded cache)
-# output: build/libs/performancelab-<version>.jar
+gradle build   # jar + javadoc + sources
+gradle test    # 30 unit tests: config, cache, statistics, exporter, modules
 ```
 
-## Installation
+Output: `build/libs/performancelab-<version>.jar` → drop into `mods/`.
 
-Drop the built jar into `mods/` together with Fabric Loader and Fabric API.
+## Adding a module (developer notes)
 
-## Testing notes
-
-- `gradle test` runs 14 unit tests covering config parsing/validation and the
-  bounded cache used by the text-width cache.
-- The dev client (`gradle runClient` or `./gradlew runClient`) was verified to
-  boot, create a world and render without crashes.
-- `packetBatching` and `redstoneUpdateDedup` remain **disabled by default**;
-  enable them only after dedicated parity testing.
+1. Add a `register(...)` entry in `ModuleRegistry`'s static block (unique
+   id, category, experimental flag, default state, optional legacy key).
+2. Guard the mixin with `ModuleRegistry.isActive("your.module-id")`.
+3. Parameters go in `PerformanceLabConfig` with validated `apply()` parsing.
+4. The module automatically appears in `/performancelab modules`,
+   `module <id> on|off`, config persistence, bench isolation and exports.
 
 ## License
 
