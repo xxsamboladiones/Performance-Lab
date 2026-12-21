@@ -11,87 +11,136 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 public final class PerformanceLabConfig {
-    private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("performancelab.properties");
+    // Default values (also the fallback for missing/invalid keys).
+    public static final double DEFAULT_PARTICLE_CULL_DISTANCE = 96.0;
+    public static final double DEFAULT_PARTICLE_TICK_DISTANCE = 32.0;
+    public static final double DEFAULT_PARTICLE_DENSITY = 1.0;
+    public static final int DEFAULT_DYNAMIC_FPS_LIMIT = 15;
+    public static final int DEFAULT_ANIMATED_TEXTURE_TICK_INTERVAL = 1;
+    public static final int DEFAULT_LIGHT_PROPAGATION_BUDGET = 0;
+    public static final boolean DEFAULT_PACKET_BATCHING = false;
+    public static final boolean DEFAULT_REDSTONE_UPDATE_DEDUP = false;
+    public static final boolean DEFAULT_CACHE_WEATHER_COLUMNS = true;
+    public static final double DEFAULT_ENTITY_CULL_DISTANCE = 64.0;
+    public static final double DEFAULT_BLOCK_ENTITY_CULL_DISTANCE = 64.0;
+    public static final boolean DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING = true;
 
-    /** Particles farther than this (blocks) are dropped at spawn and removed during tick. */
-    public static double particleCullDistance = 96.0;
-    /** FPS cap while the window is unfocused (Dynamic FPS-like). 0 or less disables. */
-    public static int dynamicFpsLimit = 15;
-    /** Calls between animated-texture frame cycles (Sodium Extra-like). 1 = vanilla. */
-    public static int animatedTextureTickInterval = 1;
-    /** Max light-propagation entries processed per engine per tick (ScalableLux-like). 0 or less = unlimited. */
-    public static int lightPropagationBudget = 0;
-    /** Defer per-packet Netty flushes; Connection.tick flushes once per tick instead (Krypton-like). */
-    public static boolean packetBatching = false;
-    /** Drop duplicate pending redstone neighbor updates (Alternate Current-like). */
-    public static boolean redstoneUpdateDedup = false;
-    /** Particles farther than this (blocks) stop simulating physics and only age. */
-    public static double particleTickDistance = 32.0;
+    /** Particles farther than this (blocks) are dropped at spawn and removed during tick. 0 or less disables. */
+    public static double particleCullDistance = DEFAULT_PARTICLE_CULL_DISTANCE;
+    /** Particles farther than this (blocks) stop simulating physics and only age. 0 or less disables. */
+    public static double particleTickDistance = DEFAULT_PARTICLE_TICK_DISTANCE;
     /** Global particle spawn density multiplier (1.0 = vanilla). */
-    public static double particleDensity = 1.0;
+    public static double particleDensity = DEFAULT_PARTICLE_DENSITY;
+    /** FPS cap while the window is unfocused (Dynamic FPS-like). 0 or less disables. */
+    public static int dynamicFpsLimit = DEFAULT_DYNAMIC_FPS_LIMIT;
+    /** Calls between animated-texture frame cycles (Sodium Extra-like). 1 = vanilla. */
+    public static int animatedTextureTickInterval = DEFAULT_ANIMATED_TEXTURE_TICK_INTERVAL;
+    /** Max light-propagation entries processed per engine per tick (ScalableLux-like). 0 or less = unlimited. */
+    public static int lightPropagationBudget = DEFAULT_LIGHT_PROPAGATION_BUDGET;
+    /** Defer per-packet Netty flushes; Connection.tick flushes once per tick instead (Krypton-like). */
+    public static boolean packetBatching = DEFAULT_PACKET_BATCHING;
+    /** Drop duplicate pending redstone neighbor updates (Alternate Current-like). */
+    public static boolean redstoneUpdateDedup = DEFAULT_REDSTONE_UPDATE_DEDUP;
     /** Cache weather column layout instead of rebuilding it every frame (Sodium-like). */
-    public static boolean cacheWeatherColumns = true;
-    /** Ticks between full fluid scans for stationary dry entities (Lithium-like). 1 = vanilla. */
-    public static int fluidScanInterval = 1;
+    public static boolean cacheWeatherColumns = DEFAULT_CACHE_WEATHER_COLUMNS;
     /** Base entity render-cull distance in blocks (Entity Culling-like). 64 = vanilla, 0 or less disables override. */
-    public static double entityCullDistance = 64.0;
+    public static double entityCullDistance = DEFAULT_ENTITY_CULL_DISTANCE;
     /** Block entity render-cull distance in blocks (More Culling-like). 0 or less disables (vanilla). */
-    public static double blockEntityCullDistance = 64.0;
+    public static double blockEntityCullDistance = DEFAULT_BLOCK_ENTITY_CULL_DISTANCE;
     /** Frustum-cull block entities outside the camera view (Enhanced Block Entities-like). */
-    public static boolean blockEntityFrustumCulling = true;
+    public static boolean blockEntityFrustumCulling = DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING;
 
     private PerformanceLabConfig() {
     }
 
+    private static Path configPath() {
+        return FabricLoader.getInstance().getConfigDir().resolve("performancelab.properties");
+    }
+
     public static void load() {
+        Path path = configPath();
         Properties props = new Properties();
-        if (Files.exists(PATH)) {
-            try (Reader r = Files.newBufferedReader(PATH)) {
+        if (Files.exists(path)) {
+            try (Reader r = Files.newBufferedReader(path)) {
                 props.load(r);
             } catch (IOException e) {
                 PerformanceLab.LOGGER.warn("Failed to read config, using defaults", e);
             }
         }
-        particleCullDistance = getDouble(props, "particleCullDistance", particleCullDistance);
-        particleTickDistance = getDouble(props, "particleTickDistance", particleTickDistance);
-        particleDensity = getDouble(props, "particleDensity", particleDensity);
-        dynamicFpsLimit = (int) getDouble(props, "dynamicFpsLimit", dynamicFpsLimit);
-        animatedTextureTickInterval = (int) getDouble(props, "animatedTextureTickInterval", animatedTextureTickInterval);
-        lightPropagationBudget = (int) getDouble(props, "lightPropagationBudget", lightPropagationBudget);
-        packetBatching = getBoolean(props, "packetBatching", packetBatching);
-        redstoneUpdateDedup = getBoolean(props, "redstoneUpdateDedup", redstoneUpdateDedup);
-        cacheWeatherColumns = getBoolean(props, "cacheWeatherColumns", cacheWeatherColumns);
-        fluidScanInterval = (int) getDouble(props, "fluidScanInterval", fluidScanInterval);
-        entityCullDistance = getDouble(props, "entityCullDistance", entityCullDistance);
-        blockEntityCullDistance = getDouble(props, "blockEntityCullDistance", blockEntityCullDistance);
-        blockEntityFrustumCulling = getBoolean(props, "blockEntityFrustumCulling", blockEntityFrustumCulling);
-        save();
+        apply(props);
+        save(path);
+    }
+
+    /** Parses and validates every known key; missing/invalid values fall back to defaults. */
+    static void apply(Properties props) {
+        particleCullDistance = getDouble(props, "particleCullDistance",
+                DEFAULT_PARTICLE_CULL_DISTANCE, 0.0, 4096.0);
+        particleTickDistance = getDouble(props, "particleTickDistance",
+                DEFAULT_PARTICLE_TICK_DISTANCE, 0.0, 4096.0);
+        particleDensity = getDouble(props, "particleDensity",
+                DEFAULT_PARTICLE_DENSITY, 0.0, 64.0);
+        dynamicFpsLimit = getInt(props, "dynamicFpsLimit",
+                DEFAULT_DYNAMIC_FPS_LIMIT, 0, 1000);
+        animatedTextureTickInterval = getInt(props, "animatedTextureTickInterval",
+                DEFAULT_ANIMATED_TEXTURE_TICK_INTERVAL, 1, 1000);
+        lightPropagationBudget = getInt(props, "lightPropagationBudget",
+                DEFAULT_LIGHT_PROPAGATION_BUDGET, 0, 1_000_000);
+        packetBatching = getBoolean(props, "packetBatching", DEFAULT_PACKET_BATCHING);
+        redstoneUpdateDedup = getBoolean(props, "redstoneUpdateDedup", DEFAULT_REDSTONE_UPDATE_DEDUP);
+        cacheWeatherColumns = getBoolean(props, "cacheWeatherColumns", DEFAULT_CACHE_WEATHER_COLUMNS);
+        entityCullDistance = getDouble(props, "entityCullDistance",
+                DEFAULT_ENTITY_CULL_DISTANCE, 0.0, 4096.0);
+        blockEntityCullDistance = getDouble(props, "blockEntityCullDistance",
+                DEFAULT_BLOCK_ENTITY_CULL_DISTANCE, 0.0, 4096.0);
+        blockEntityFrustumCulling = getBoolean(props, "blockEntityFrustumCulling",
+                DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING);
     }
 
     private static boolean getBoolean(Properties props, String key, boolean fallback) {
         String v = props.getProperty(key);
-        return v == null ? fallback : Boolean.parseBoolean(v.trim());
+        if (v == null) {
+            return fallback;
+        }
+        String trimmed = v.trim();
+        if (trimmed.equalsIgnoreCase("true")) {
+            return true;
+        }
+        if (trimmed.equalsIgnoreCase("false")) {
+            return false;
+        }
+        PerformanceLab.LOGGER.warn("Invalid boolean for {}: '{}' (expected true/false)", key, v);
+        return fallback;
     }
 
-    private static double getDouble(Properties props, String key, double fallback) {
+    private static int getInt(Properties props, String key, int fallback, int min, int max) {
+        return (int) getDouble(props, key, fallback, min, max);
+    }
+
+    private static double getDouble(Properties props, String key, double fallback, double min, double max) {
         String v = props.getProperty(key);
         if (v == null) {
             return fallback;
         }
+        double parsed;
         try {
-            double parsed = Double.parseDouble(v.trim());
-            if (!Double.isFinite(parsed)) {
-                PerformanceLab.LOGGER.warn("Non-finite config value for {}", key);
-                return fallback;
-            }
-            return parsed;
+            parsed = Double.parseDouble(v.trim());
         } catch (NumberFormatException e) {
             PerformanceLab.LOGGER.warn("Invalid value for {}: '{}'", key, v);
             return fallback;
         }
+        if (!Double.isFinite(parsed)) {
+            PerformanceLab.LOGGER.warn("Non-finite value for {}: '{}'", key, v);
+            return fallback;
+        }
+        if (parsed < min || parsed > max) {
+            double clamped = Math.max(min, Math.min(max, parsed));
+            PerformanceLab.LOGGER.warn("Value for {} out of range [{}, {}]: '{}' -> {}", key, min, max, v, clamped);
+            return clamped;
+        }
+        return parsed;
     }
 
-    private static void save() {
+    private static void save(Path path) {
         Properties props = new Properties();
         props.setProperty("particleCullDistance", Double.toString(particleCullDistance));
         props.setProperty("particleTickDistance", Double.toString(particleTickDistance));
@@ -102,13 +151,12 @@ public final class PerformanceLabConfig {
         props.setProperty("packetBatching", Boolean.toString(packetBatching));
         props.setProperty("redstoneUpdateDedup", Boolean.toString(redstoneUpdateDedup));
         props.setProperty("cacheWeatherColumns", Boolean.toString(cacheWeatherColumns));
-        props.setProperty("fluidScanInterval", Integer.toString(fluidScanInterval));
         props.setProperty("entityCullDistance", Double.toString(entityCullDistance));
         props.setProperty("blockEntityCullDistance", Double.toString(blockEntityCullDistance));
         props.setProperty("blockEntityFrustumCulling", Boolean.toString(blockEntityFrustumCulling));
         try {
-            Files.createDirectories(PATH.getParent());
-            try (Writer w = Files.newBufferedWriter(PATH)) {
+            Files.createDirectories(path.getParent());
+            try (Writer w = Files.newBufferedWriter(path)) {
                 props.store(w, "PerformanceLab configuration");
             }
         } catch (IOException e) {

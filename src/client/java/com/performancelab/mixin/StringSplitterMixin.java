@@ -1,7 +1,6 @@
 package com.performancelab.mixin;
 
-import it.unimi.dsi.fastutil.objects.Object2FloatMap;
-import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
+import com.performancelab.util.BoundedCache;
 import net.minecraft.client.StringSplitter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -20,40 +19,28 @@ public abstract class StringSplitterMixin {
     private static final int PERFORMANCELAB_MAX_CACHED_WIDTHS = 8192;
 
     @Unique
-    private static final Map<StringSplitter, Object2FloatMap<String>> PERFORMANCELAB_WIDTH_CACHES =
+    private static final Map<StringSplitter, BoundedCache<String, Float>> PERFORMANCELAB_WIDTH_CACHES =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     @Unique
-    private Object2FloatMap<String> performancelab$cache() {
+    private BoundedCache<String, Float> performancelab$cache() {
         StringSplitter self = (StringSplitter) (Object) this;
         synchronized (PERFORMANCELAB_WIDTH_CACHES) {
-            return PERFORMANCELAB_WIDTH_CACHES.computeIfAbsent(self, ignored -> {
-                Object2FloatMap<String> cache = new Object2FloatOpenHashMap<>();
-                cache.defaultReturnValue(Float.NaN);
-                return cache;
-            });
+            return PERFORMANCELAB_WIDTH_CACHES.computeIfAbsent(self,
+                    ignored -> new BoundedCache<>(PERFORMANCELAB_MAX_CACHED_WIDTHS));
         }
     }
 
     @Inject(method = "stringWidth(Ljava/lang/String;)F", at = @At("HEAD"), cancellable = true)
     private void performancelab$cachedStringWidthHead(String text, CallbackInfoReturnable<Float> cir) {
-        Object2FloatMap<String> cache = performancelab$cache();
-        synchronized (cache) {
-            float cached = cache.getFloat(text);
-            if (!Float.isNaN(cached)) {
-                cir.setReturnValue(cached);
-            }
+        Float cached = performancelab$cache().get(text);
+        if (cached != null) {
+            cir.setReturnValue(cached);
         }
     }
 
     @Inject(method = "stringWidth(Ljava/lang/String;)F", at = @At("RETURN"))
     private void performancelab$cachedStringWidthReturn(String text, CallbackInfoReturnable<Float> cir) {
-        Object2FloatMap<String> cache = performancelab$cache();
-        synchronized (cache) {
-            if (cache.size() >= PERFORMANCELAB_MAX_CACHED_WIDTHS) {
-                cache.clear();
-            }
-            cache.put(text, cir.getReturnValue());
-        }
+        performancelab$cache().put(text, cir.getReturnValue());
     }
 }

@@ -8,26 +8,29 @@ safe, targeted mixins with per-feature configuration.
 > C2ME's chunk parallelization, ScalableLux's light engine, or Spark's sampler.
 > Each module below delivers the viable, behavior-preserving subset of its
 > inspiration, controllable via `config/performancelab.properties`.
+>
+> **Reverted modules:** the Lithium fluid-scan throttle was removed — skipping
+> ticks delayed fluid/eye-in-fluid detection for stationary entities. The
+> ScalableLux light-propagation budget mixin was also removed; its config key
+> is kept as a reserved no-op until a validated reimplementation exists.
 
 ## Modules
 
 | Module | What it does |
 |--------|--------------|
 | Sodium | Caches weather column layout instead of rebuilding it every frame |
-| Lithium | Reduces fluid scans for stationary dry entities (`fluidScanInterval`) |
 | FerriteCore | Avoids unnecessary `PatchedDataComponentMap` copies |
-| ModernFix | Caches `DataFixTypes` lookups |
-| ImmediatelyFast | Caches `StringSplitter` work |
+| ModernFix | Skips no-op data-fixer passes when versions already match |
+| ImmediatelyFast | Caches `StringSplitter` width lookups per font (bounded LRU) |
 | BadOptimizations | Caches team display-name resolution (`PlayerTeam`) |
 | Entity Culling | Configurable entity cull distance (`entityCullDistance`, vanilla = 64) |
-| More Culling | Distance-culls block entity render-state extraction (`blockEntityCullDistance`) |
+| More Culling | Distance-culls block entity render-state extraction (`blockEntityCullDistance`, capped by each renderer's own view distance) |
 | Enhanced Block Entities | Frustum-culls block entities (`blockEntityFrustumCulling`) |
 | Particle Core | Removes particles beyond `particleCullDistance` (96) during tick |
 | Dynamic FPS | Caps FPS while the window is unfocused (`dynamicFpsLimit` = 15) |
 | Sodium Extra | Throttles animated-texture frame cycling (`animatedTextureTickInterval`) |
 | C2ME | Skips the scheduled-tick container scan when empty |
 | Noisium | 256-entry LUT for noise permutation lookups |
-| ScalableLux | Caps light propagation per tick (`lightPropagationBudget` = 4096) |
 | Chunky | `/performancelab pregen` command (see below) |
 | Krypton | Experimental packet batching (disabled by default) |
 | Alternate Current | Experimental pending-update deduplication (disabled by default) |
@@ -37,30 +40,33 @@ safe, targeted mixins with per-feature configuration.
 ## Commands
 
 - `/performancelab pregen <radius> [center]` — force-loads (and generates)
-  chunks in a square around you or a given position.
-- `/performancelab pregen clear` — releases all pregen tickets added by the mod.
+  chunks in a square around the command source or a given position.
+  Radius is capped at **256** chunks.
+- `/performancelab pregen clear` — releases all pregen tickets the mod added
+  in the **current dimension**.
 - `/performancelab ticks` — shows average and worst tick time per dimension
   over the last 128 ticks (mini profiler).
 
 ## Configuration
 
-`config/performancelab.properties` is generated on first run. All options:
+`config/performancelab.properties` is generated on first run. All values are
+validated on load: non-numeric, non-finite (NaN/Infinity) and out-of-range
+entries fall back to defaults or are clamped, with a warning in the log.
 
-| Key | Default | Description |
-|-----|---------|-------------|
-| `particleCullDistance` | `96.0` | Particles beyond this distance are dropped/removed (0 = vanilla) |
-| `particleTickDistance` | `32.0` | Particles beyond this stop simulating physics (0 = off) |
-| `particleDensity` | `1.0` | Global particle spawn density multiplier |
-| `cacheWeatherColumns` | `true` | Cache weather column layout |
-| `fluidScanInterval` | `2` | Ticks between full fluid scans (1 = vanilla) |
-| `entityCullDistance` | `64.0` | Base entity render-cull distance (vanilla = 64) |
-| `blockEntityCullDistance` | `64.0` | Block entity cull distance (0 = vanilla) |
-| `blockEntityFrustumCulling` | `true` | Frustum-cull block entities |
-| `dynamicFpsLimit` | `15` | FPS cap while unfocused (0 = off) |
-| `animatedTextureTickInterval` | `1` | Calls between animated texture cycles (1 = vanilla) |
-| `lightPropagationBudget` | `4096` | Max light updates per engine per tick (0 = unlimited) |
-| `packetBatching` | `true` | Batch Netty flushes to once per tick |
-| `redstoneUpdateDedup` | `true` | Drop duplicate pending redstone updates |
+| Key | Default | Range | Description |
+|-----|---------|-------|-------------|
+| `particleCullDistance` | `96.0` | 0–4096 | Particles beyond this distance are dropped/removed (0 = vanilla) |
+| `particleTickDistance` | `32.0` | 0–4096 | Particles beyond this stop simulating physics (0 = off) |
+| `particleDensity` | `1.0` | 0–64 | Global particle spawn density multiplier |
+| `cacheWeatherColumns` | `true` | bool | Cache weather column layout |
+| `entityCullDistance` | `64.0` | 0–4096 | Base entity render-cull distance (vanilla = 64) |
+| `blockEntityCullDistance` | `64.0` | 0–4096 | Block entity cull distance; effective distance never exceeds each renderer's own view distance (0 = vanilla) |
+| `blockEntityFrustumCulling` | `true` | bool | Frustum-cull block entities |
+| `dynamicFpsLimit` | `15` | 0–1000 | FPS cap while unfocused (0 = off) |
+| `animatedTextureTickInterval` | `1` | 1–1000 | Calls between animated texture cycles (1 = vanilla) |
+| `lightPropagationBudget` | `0` | 0–1000000 | Reserved — no effect until the ScalableLux subset is reimplemented |
+| `packetBatching` | `false` | bool | Batch Netty flushes to once per tick (experimental) |
+| `redstoneUpdateDedup` | `false` | bool | Drop duplicate pending redstone updates (experimental) |
 
 ## Requirements
 
@@ -74,7 +80,8 @@ safe, targeted mixins with per-feature configuration.
 Requires Gradle 9.9+ and Java 25:
 
 ```bash
-gradle build
+gradle build      # jar + javadoc + sources
+gradle test       # unit tests (config validation, bounded cache)
 # output: build/libs/performancelab-<version>.jar
 ```
 
@@ -84,8 +91,12 @@ Drop the built jar into `mods/` together with Fabric Loader and Fabric API.
 
 ## Testing notes
 
-Not yet runtime-tested. Options worth validating in-game first:
-`packetBatching`, `redstoneUpdateDedup`, and light propagation changes require dedicated parity tests. They are disabled or returned to vanilla defaults until those tests exist.
+- `gradle test` runs 12 unit tests covering config parsing/validation and the
+  bounded cache used by the text-width cache.
+- The dev client (`gradle runClient`) was verified to boot, create a world
+  and render without crashes.
+- `packetBatching` and `redstoneUpdateDedup` remain **disabled by default**;
+  enable them only after dedicated parity testing.
 
 ## License
 

@@ -48,10 +48,16 @@ public abstract class BlockEntityCullingMixin {
         BlockPos pos = blockEntity.getBlockPos();
         Vec3 center = Vec3.atCenterOf(pos);
         if (cullDistance > 0.0) {
+            // Never cull beyond what this renderer would draw anyway: vanilla
+            // culls at renderer.getViewDistance() inside shouldRender().
+            double effectiveDistance = Math.min(cullDistance, renderer.getViewDistance());
+            if (effectiveDistance <= 0.0) {
+                return;
+            }
             double dx = center.x - cameraPos.x;
             double dy = center.y - cameraPos.y;
             double dz = center.z - cameraPos.z;
-            if (dx * dx + dy * dy + dz * dz > cullDistance * cullDistance) {
+            if (dx * dx + dy * dy + dz * dz > effectiveDistance * effectiveDistance) {
                 cir.setReturnValue(null);
                 return;
             }
