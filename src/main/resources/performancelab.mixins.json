@@ -24,7 +24,8 @@
     "BlockEntityCullingMixin",
     "DynamicFpsMixin",
     "AnimatedTextureThrottleMixin",
-    "DebugRendererEarlyOutMixin"
+    "DebugRendererEarlyOutMixin",
+    "FrameTimeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

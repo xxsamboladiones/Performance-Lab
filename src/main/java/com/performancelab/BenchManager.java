@@ -41,6 +41,24 @@ public final class BenchManager {
     private static boolean clientMeasureActive;
     private static int clientTicksDisabled;
     private static int clientTicksEnabled;
+    private static FrameStats disabledFrames;
+    private static FrameStats enabledFrames;
+
+    /** Frame-time probe supplied by the client; null on dedicated servers. */
+    public interface FrameProbe {
+        void start();
+
+        FrameStats stop();
+    }
+
+    public record FrameStats(long avgNanos, long maxNanos, int frames) {
+    }
+
+    private static volatile FrameProbe frameProbe;
+
+    public static void registerFrameProbe(FrameProbe probe) {
+        frameProbe = probe;
+    }
 
     private BenchManager() {
     }
@@ -73,6 +91,8 @@ public final class BenchManager {
         enabledResult = null;
         clientTicksDisabled = 0;
         clientTicksEnabled = 0;
+        disabledFrames = null;
+        enabledFrames = null;
         ticksPerPhase = ticks;
         warmupTicks = Math.max(20, ticks / 10);
 
@@ -97,11 +117,17 @@ public final class BenchManager {
                 phase = Phase.MEASURE_DISABLED;
                 ticksLeft = ticksPerPhase;
                 clientMeasureActive = true;
+                if (frameProbe != null) {
+                    frameProbe.start();
+                }
                 TickProfiler.startCollecting(benchLevel);
             }
             case MEASURE_DISABLED -> {
                 disabledResult = TickProfiler.stopCollecting();
                 clientMeasureActive = false;
+                if (frameProbe != null) {
+                    disabledFrames = frameProbe.stop();
+                }
                 PerformanceLabConfig.enabled = true;
                 phase = Phase.WARMUP_ENABLED;
                 ticksLeft = warmupTicks;
@@ -110,11 +136,17 @@ public final class BenchManager {
                 phase = Phase.MEASURE_ENABLED;
                 ticksLeft = ticksPerPhase;
                 clientMeasureActive = true;
+                if (frameProbe != null) {
+                    frameProbe.start();
+                }
                 TickProfiler.startCollecting(benchLevel);
             }
             case MEASURE_ENABLED -> {
                 enabledResult = TickProfiler.stopCollecting();
                 clientMeasureActive = false;
+                if (frameProbe != null) {
+                    enabledFrames = frameProbe.stop();
+                }
                 PerformanceLabConfig.enabled = previousEnabled;
                 report();
                 phase = Phase.IDLE;
@@ -155,8 +187,8 @@ public final class BenchManager {
         StringBuilder sb = new StringBuilder("PerformanceLab benchmark (")
                 .append(benchLevel == null ? "?" : benchLevel.dimension().identifier())
                 .append(", ").append(ticksPerPhase).append(" ticks/phase):\n");
-        appendPhase(sb, "vanilla (mod off)", disabledResult, clientTicksDisabled);
-        appendPhase(sb, "mod enabled", enabledResult, clientTicksEnabled);
+        appendPhase(sb, "vanilla (mod off)", disabledResult, clientTicksDisabled, disabledFrames);
+        appendPhase(sb, "mod enabled", enabledResult, clientTicksEnabled, enabledFrames);
         if (disabledResult != null && enabledResult != null
                 && disabledResult.avgNanos() > 0 && enabledResult.avgNanos() > 0) {
             double delta = (disabledResult.avgNanos() - enabledResult.avgNanos()) / 1_000_000.0;
@@ -168,7 +200,8 @@ public final class BenchManager {
         return sb.toString();
     }
 
-    private static void appendPhase(StringBuilder sb, String label, TickProfiler.BenchResult result, int clientTicks) {
+    private static void appendPhase(StringBuilder sb, String label, TickProfiler.BenchResult result,
+                                    int clientTicks, FrameStats frames) {
         if (result == null || result.ticks() == 0) {
             sb.append("  ").append(label).append(": no data\n");
             return;
@@ -181,6 +214,11 @@ public final class BenchManager {
         if (clientTicks > 0 && phaseSeconds > 0) {
             sb.append(", ~").append(String.format("%.0f", clientTicks / phaseSeconds)).append(" client ticks/s");
         }
+        if (frames != null && frames.frames() > 0 && frames.avgNanos() > 0) {
+            double avgMs = frames.avgNanos() / 1_000_000.0;
+            sb.append(", render avg ").append(String.format("%.2f", avgMs)).append(" ms/frame")
+                    .append(" (~").append(String.format("%.0f", 1000.0 / avgMs)).append(" FPS)");
+        }
         sb.append('\n');
     }
 
@@ -191,6 +229,9 @@ public final class BenchManager {
         TickProfiler.stopCollecting();
         PerformanceLabConfig.enabled = previousEnabled;
         clientMeasureActive = false;
+        if (frameProbe != null) {
+            frameProbe.stop();
+        }
         PerformanceLab.LOGGER.info("PerformanceLab benchmark aborted ({})", reason);
         phase = Phase.IDLE;
         benchLevel = null;

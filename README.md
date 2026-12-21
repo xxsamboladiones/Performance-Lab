@@ -54,9 +54,10 @@ radius capped at 64):
 - `/performancelab ticks` — shows average and worst tick time per dimension
   over the last 128 ticks (mini profiler).
 - `/performancelab bench [ticks]` — A/B benchmark (requires moderator
-  permissions): measures average server tick time **and** approximate client
-  tick rate with the mod fully disabled vs enabled (default 400 ticks per
-  phase, min 40, max 20000). Run it under load for meaningful deltas.
+  permissions): measures average server tick time, client tick rate and
+  render frame time (ms/frame ≈ FPS) with the mod fully disabled vs enabled
+  (default 400 ticks per phase, min 40, max 20000). Run it under load for
+  meaningful deltas.
 
 ## Configuration
 

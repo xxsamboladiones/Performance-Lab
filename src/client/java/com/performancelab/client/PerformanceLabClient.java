@@ -16,5 +16,18 @@ public class PerformanceLabClient implements ClientModInitializer {
                 .register((chunk, world) -> WorldVersion.bump());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
                 .register(client -> com.performancelab.BenchManager.onClientTick());
+        com.performancelab.BenchManager.registerFrameProbe(new com.performancelab.BenchManager.FrameProbe() {
+            @Override
+            public void start() {
+                com.performancelab.client.FrameTimeProfiler.start();
+            }
+
+            @Override
+            public com.performancelab.BenchManager.FrameStats stop() {
+                com.performancelab.client.FrameTimeProfiler.Result r =
+                        com.performancelab.client.FrameTimeProfiler.stop();
+                return new com.performancelab.BenchManager.FrameStats(r.avgNanos(), r.maxNanos(), r.frames());
+            }
+        });
     }
 }
