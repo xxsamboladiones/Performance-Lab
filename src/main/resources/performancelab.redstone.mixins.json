@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "net.minecraft.world.level.redstone",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "PerformanceLabCollectingUpdaterMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

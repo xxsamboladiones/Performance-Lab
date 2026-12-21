@@ -1,0 +1,34 @@
+{
+  "required": true,
+  "package": "com.performancelab.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "LevelMixin",
+    "EntityFluidInteractionMixin",
+    "PatchedDataComponentMapMixin",
+    "PatchedDataComponentMapAccessor",
+    "DataFixTypesMixin",
+    "PlayerTeamMixin",
+    "EntityCullingMixin",
+    "LevelTicksMixin",
+    "GradientNoiseLutMixin",
+    "LightEngineBudgetMixin",
+    "LayerLightSectionStorageAccessor",
+    "PacketBatchingMixin",
+    "ServerLevelTickProfilerMixin"
+  ],
+  "client": [
+    "ParticleEngineMixin",
+    "ParticleGroupMixin",
+    "ParticleAccessor",
+    "WeatherEffectRendererMixin",
+    "StringSplitterMixin",
+    "BlockEntityCullingMixin",
+    "DynamicFpsMixin",
+    "AnimatedTextureThrottleMixin",
+    "DebugRendererEarlyOutMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

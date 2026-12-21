@@ -1,0 +1,66 @@
+package com.performancelab.mixin;
+
+import com.performancelab.config.PerformanceLabConfig;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * More Culling / Enhanced Block Entities-style optimization: vanilla extracts
+ * render state for every block entity inside every visible section, even ones
+ * far outside the camera frustum. Skipping extraction for culled block entities
+ * saves per-frame CPU. Renderers flagged shouldRenderOffScreen (e.g. conduits)
+ * are never culled.
+ */
+@Mixin(BlockEntityRenderDispatcher.class)
+public abstract class BlockEntityCullingMixin {
+    @Shadow
+    private Vec3 cameraPos;
+
+    @Inject(
+            method = "tryExtractRenderState(Lnet/minecraft/world/level/block/entity/BlockEntity;FLnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;Z)Lnet/minecraft/client/renderer/blockentity/state/BlockEntityRenderState;",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private <E extends BlockEntity, S extends BlockEntityRenderState> void performancelab$cullDistantBlockEntities(E blockEntity, float partialTick, ModelFeatureRenderer.CrumblingOverlay crumblingOverlay, boolean forceGlobal, CallbackInfoReturnable<S> cir) {
+        double cullDistance = PerformanceLabConfig.blockEntityCullDistance;
+        boolean frustumCulling = PerformanceLabConfig.blockEntityFrustumCulling;
+        if ((cullDistance <= 0.0 && !frustumCulling) || forceGlobal || cameraPos == null) {
+            return;
+        }
+        BlockEntityRenderDispatcher self = (BlockEntityRenderDispatcher) (Object) this;
+        BlockEntityRenderer<E, S> renderer = self.getRenderer(blockEntity);
+        if (renderer.shouldRenderOffScreen()) {
+            return;
+        }
+        BlockPos pos = blockEntity.getBlockPos();
+        Vec3 center = Vec3.atCenterOf(pos);
+        if (cullDistance > 0.0) {
+            double dx = center.x - cameraPos.x;
+            double dy = center.y - cameraPos.y;
+            double dz = center.z - cameraPos.z;
+            if (dx * dx + dy * dy + dz * dz > cullDistance * cullDistance) {
+                cir.setReturnValue(null);
+                return;
+            }
+        }
+        if (frustumCulling) {
+            Frustum frustum = Minecraft.getInstance().gameRenderer.mainCamera().getCullFrustum();
+            if (frustum != null && !frustum.isVisible(AABB.ofSize(center, 2.0, 2.0, 2.0))) {
+                cir.setReturnValue(null);
+            }
+        }
+    }
+}
