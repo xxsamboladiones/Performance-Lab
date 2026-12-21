@@ -1,4 +1,4 @@
-package net.minecraft.world.level.redstone;
+package com.performancelab.mixin;
 
 import com.performancelab.config.PerformanceLabConfig;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,7 +17,7 @@ import java.util.List;
  * with value equality, so duplicates compare equal; non-record updates fall
  * back to identity and are never falsely dropped.
  */
-@Mixin(CollectingNeighborUpdater.class)
+@Mixin(targets = "net.minecraft.world.level.redstone.CollectingNeighborUpdater")
 public abstract class PerformanceLabCollectingUpdaterMixin {
     private static final int MAX_DEDUP_SCAN = 512;
 

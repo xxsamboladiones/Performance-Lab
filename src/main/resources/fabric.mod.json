@@ -15,8 +15,7 @@
     "client": ["com.performancelab.client.PerformanceLabClient"]
   },
   "mixins": [
-    "performancelab.mixins.json",
-    "performancelab.redstone.mixins.json"
+    "performancelab.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.20.1",

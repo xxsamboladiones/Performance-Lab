@@ -1,7 +1,7 @@
 package com.performancelab;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
@@ -32,18 +32,17 @@ public final class PregenManager {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("performancelab")
                         .then(Commands.literal("pregen")
-                                .then(Commands.argument("radius", IntegerArgumentType.integer(1, 10000))
+                                .then(Commands.literal("clear")
+                                        .executes(ctx -> clearPregen(ctx.getSource().getPlayerOrException())))
+                                .then(Commands.argument("radius", IntegerArgument.integer(1, 10000))
                                         .executes(ctx -> startPregen(ctx.getSource().getPlayerOrException(),
-                                                IntegerArgumentType.getInteger(ctx, "radius"), null))
+                                                IntegerArgument.getInteger(ctx, "radius"), null))
                                         .then(Commands.argument("center", BlockPosArgument.blockPos())
                                                 .executes(ctx -> {
                                                     BlockPos pos = BlockPosArgument.getLoadedBlockPos(ctx, "center");
                                                     return startPregen(ctx.getSource().getPlayerOrException(),
-                                                            IntegerArgumentType.getInteger(ctx, "radius"), pos);
+                                                            IntegerArgument.getInteger(ctx, "radius"), pos);
                                                 }))))
-                        .then(Commands.literal("pregen")
-                                .then(Commands.literal("clear")
-                                        .executes(ctx -> clearPregen(ctx.getSource().getPlayerOrException()))))
                         .then(Commands.literal("ticks")
                                 .executes(ctx -> {
                                     StringBuilder sb = new StringBuilder("PerformanceLab tick profiler (last 128 ticks/level):");

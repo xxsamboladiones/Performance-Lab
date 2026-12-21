@@ -42,7 +42,7 @@ public abstract class BlockEntityCullingMixin {
         }
         BlockEntityRenderDispatcher self = (BlockEntityRenderDispatcher) (Object) this;
         BlockEntityRenderer<E, S> renderer = self.getRenderer(blockEntity);
-        if (renderer.shouldRenderOffScreen()) {
+        if (renderer == null || renderer.shouldRenderOffScreen()) {
             return;
         }
         BlockPos pos = blockEntity.getBlockPos();
