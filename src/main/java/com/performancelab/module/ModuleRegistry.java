@@ -262,15 +262,6 @@ public final class ModuleRegistry {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> moduleCommand() {
         return Commands.literal("module")
                 .then(Commands.argument("id", StringArgument.string())
-                        .suggests((ctx, builder) -> {
-                            String partial = builder.getRemaining().toLowerCase();
-                            for (PerformanceModule m : MODULES.values()) {
-                                if (m.id().toLowerCase().startsWith(partial)) {
-                                    builder.suggest(m.id());
-                                }
-                            }
-                            return builder.buildFuture();
-                        })
                         .then(Commands.literal("on")
                                 .executes(ctx -> setModule(ctx.getSource(),
                                         StringArgument.getString(ctx, "id"), true)))

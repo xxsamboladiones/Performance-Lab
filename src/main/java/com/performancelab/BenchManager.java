@@ -137,18 +137,6 @@ public final class BenchManager {
     private static com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, ?> moduleBenchCommand() {
         return Commands.literal("module")
                 .then(Commands.argument("target", StringArgument.string())
-                        .suggests((ctx, builder) -> {
-                            String partial = builder.getRemaining().toLowerCase();
-                            if (TARGET_ALL.startsWith(partial)) {
-                                builder.suggest(TARGET_ALL);
-                            }
-                            for (var m : ModuleRegistry.all()) {
-                                if (m.id().toLowerCase().startsWith(partial)) {
-                                    builder.suggest(m.id());
-                                }
-                            }
-                            return builder.buildFuture();
-                        })
                         .executes(ctx -> start(ctx.getSource(), DEFAULT_TICKS, false,
                                 DEFAULT_REPS, StringArgument.getString(ctx, "target")))
                         .then(ticksOptions(ctx -> StringArgument.getString(ctx, "target"))));
