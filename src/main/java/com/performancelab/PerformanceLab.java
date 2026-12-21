@@ -19,5 +19,26 @@ public class PerformanceLab implements ModInitializer {
         com.performancelab.config.PerformanceLabConfig.load();
         PregenManager.init();
         BenchManager.init();
+        com.performancelab.module.ModuleRegistry.registerCommands();
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(net.minecraft.commands.Commands.literal("performancelab")
+                        .then(net.minecraft.commands.Commands.literal("status")
+                                .executes(ctx -> {
+                                    int active = 0;
+                                    int total = 0;
+                                    for (com.performancelab.module.PerformanceModule m
+                                            : com.performancelab.module.ModuleRegistry.all()) {
+                                        total++;
+                                        if (m.isActive()) {
+                                            active++;
+                                        }
+                                    }
+                                    ctx.getSource().sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                                            "PerformanceLab " + version + " — master switch "
+                                                    + (com.performancelab.config.PerformanceLabConfig.enabled ? "ON" : "OFF")
+                                                    + ", " + active + "/" + total + " modules active"
+                                                    + (BenchManager.isRunning() ? ", benchmark running" : "")));
+                                    return 1;
+                                }))));
     }
 }

@@ -1,44 +1,45 @@
 package com.performancelab.client;
 
+import java.util.List;
+
 /**
- * Client-side frame-time collector for /performancelab bench. Mirrors
- * TickProfiler but lives in the client source set because it is fed by a
- * mixin on Minecraft.runTick, which only exists on the client.
+ * Client-side collector for /performancelab bench. Fed by FrameTimeMixin on
+ * Minecraft.runTick — one sample per client loop iteration (game logic plus
+ * CPU-side render submission). This is NOT GPU frame time: it does not
+ * include GPU execution or VSync wait beyond what runTick itself blocks on.
+ * Samples are only recorded while a benchmark measure phase is active.
  */
 public final class FrameTimeProfiler {
-    private static boolean collecting;
-    private static long sumNanos;
-    private static long maxNanos;
-    private static int frames;
+    private static volatile boolean collecting;
+    private static List<Long> sink;
 
     private FrameTimeProfiler() {
     }
 
-    public record Result(long avgNanos, long maxNanos, int frames) {
+    /** Cheap check used by the mixin hot path; safe to call every frame. */
+    public static boolean isCollecting() {
+        return collecting;
     }
 
-    public static synchronized void start() {
+    public static synchronized void start(List<Long> sampleSink) {
+        sink = sampleSink;
         collecting = true;
-        sumNanos = 0;
-        maxNanos = 0;
-        frames = 0;
     }
 
-    public static synchronized Result stop() {
+    public static synchronized void stop() {
         collecting = false;
-        Result result = new Result(frames > 0 ? sumNanos / frames : -1, maxNanos, frames);
-        frames = 0;
-        return result;
+        sink = null;
     }
 
-    public static synchronized void record(long nanos) {
+    /** Called from the render thread via the mixin; no-op when not collecting. */
+    public static void record(long nanos) {
         if (!collecting) {
             return;
         }
-        sumNanos += nanos;
-        if (nanos > maxNanos) {
-            maxNanos = nanos;
+        synchronized (FrameTimeProfiler.class) {
+            if (sink != null) {
+                sink.add(nanos);
+            }
         }
-        frames++;
     }
 }

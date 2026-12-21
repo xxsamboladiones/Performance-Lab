@@ -18,15 +18,13 @@ public class PerformanceLabClient implements ClientModInitializer {
                 .register(client -> com.performancelab.BenchManager.onClientTick());
         com.performancelab.BenchManager.registerFrameProbe(new com.performancelab.BenchManager.FrameProbe() {
             @Override
-            public void start() {
-                com.performancelab.client.FrameTimeProfiler.start();
+            public void start(java.util.List<Long> sink) {
+                com.performancelab.client.FrameTimeProfiler.start(sink);
             }
 
             @Override
-            public com.performancelab.BenchManager.FrameStats stop() {
-                com.performancelab.client.FrameTimeProfiler.Result r =
-                        com.performancelab.client.FrameTimeProfiler.stop();
-                return new com.performancelab.BenchManager.FrameStats(r.avgNanos(), r.maxNanos(), r.frames());
+            public void stop() {
+                com.performancelab.client.FrameTimeProfiler.stop();
             }
         });
     }

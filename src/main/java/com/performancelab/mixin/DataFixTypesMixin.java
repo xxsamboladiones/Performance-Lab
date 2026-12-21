@@ -1,7 +1,7 @@
 package com.performancelab.mixin;
 
 import com.mojang.datafixers.DataFixer;
-import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import com.mojang.serialization.Dynamic;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -20,7 +20,7 @@ public abstract class DataFixTypesMixin {
     @Inject(method = "update(Lcom/mojang/datafixers/DataFixer;Lnet/minecraft/nbt/CompoundTag;II)Lnet/minecraft/nbt/CompoundTag;", at = @At("HEAD"), cancellable = true)
     private void performancelab$skipUnneededNbtFix(DataFixer fixer, CompoundTag input, int version, int targetVersion,
                                               CallbackInfoReturnable<CompoundTag> cir) {
-        if (PerformanceLabConfig.enabled && version == targetVersion) {
+        if (ModuleRegistry.isActive("world.datafix-skip") && version == targetVersion) {
             cir.setReturnValue(input);
         }
     }
@@ -28,7 +28,7 @@ public abstract class DataFixTypesMixin {
     @Inject(method = "update(Lcom/mojang/datafixers/DataFixer;Lcom/mojang/serialization/Dynamic;II)Lcom/mojang/serialization/Dynamic;", at = @At("HEAD"), cancellable = true)
     private <T> void performancelab$skipUnneededDynamicFix(DataFixer fixer, Dynamic<T> input, int version, int targetVersion,
                                                       CallbackInfoReturnable<Dynamic<T>> cir) {
-        if (PerformanceLabConfig.enabled && version == targetVersion) {
+        if (ModuleRegistry.isActive("world.datafix-skip") && version == targetVersion) {
             cir.setReturnValue(input);
         }
     }

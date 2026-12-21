@@ -1,6 +1,6 @@
 package com.performancelab.mixin;
 
-import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
@@ -30,10 +30,21 @@ public abstract class ParticleGroupMixin<P extends Particle> {
     @Unique
     private double performancelab$cullDistSq = -1.0;
 
+    @Unique
+    private boolean performancelab$cameraValid;
+
+    /**
+     * Captures the camera once per tickParticles call. If the camera cannot be
+     * resolved, ALL derived state is invalidated — a stale camera position must
+     * never feed distance culling.
+     */
     @Inject(method = "tickParticles", at = @At("HEAD"))
     private void performancelab$captureCamera(CallbackInfo ci) {
-        double dist = PerformanceLabConfig.enabled ? PerformanceLabConfig.particleTickDistance : 0.0;
-        double cull = PerformanceLabConfig.enabled ? PerformanceLabConfig.particleCullDistance : 0.0;
+        performancelab$cameraValid = false;
+        double dist = ModuleRegistry.isActive("particles.tick-distance")
+                ? com.performancelab.config.PerformanceLabConfig.particleTickDistance : 0.0;
+        double cull = ModuleRegistry.isActive("particles.cull-distance")
+                ? com.performancelab.config.PerformanceLabConfig.particleCullDistance : 0.0;
         performancelab$tickDistSq = dist > 0.0 ? dist * dist : -1.0;
         performancelab$cullDistSq = cull > 0.0 ? cull * cull : -1.0;
         if (performancelab$tickDistSq < 0.0 && performancelab$cullDistSq < 0.0) {
@@ -42,22 +53,26 @@ public abstract class ParticleGroupMixin<P extends Particle> {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.gameRenderer == null) {
             performancelab$tickDistSq = -1.0;
+            performancelab$cullDistSq = -1.0;
             return;
         }
         Camera camera = mc.gameRenderer.mainCamera();
         Vec3 pos = camera == null ? null : camera.position();
         if (pos == null) {
             performancelab$tickDistSq = -1.0;
+            performancelab$cullDistSq = -1.0;
             return;
         }
         performancelab$camX = pos.x;
         performancelab$camY = pos.y;
         performancelab$camZ = pos.z;
+        performancelab$cameraValid = true;
     }
 
     @Inject(method = "tickParticle", at = @At("HEAD"), cancellable = true)
     private void performancelab$skipDistantParticleTick(Particle particle, CallbackInfo ci) {
-        if (performancelab$tickDistSq < 0.0 && performancelab$cullDistSq < 0.0) {
+        if (!performancelab$cameraValid
+                || (performancelab$tickDistSq < 0.0 && performancelab$cullDistSq < 0.0)) {
             return;
         }
         AABB bb = particle.getBoundingBox();

@@ -1,6 +1,6 @@
 package com.performancelab.mixin;
 
-import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,7 +28,7 @@ public abstract class PerformanceLabCollectingUpdaterMixin {
     private List addedThisLayer;
 
     private boolean performancelab$isDuplicatePending(Object update) {
-        if (!PerformanceLabConfig.enabled || !PerformanceLabConfig.redstoneUpdateDedup) {
+        if (!ModuleRegistry.isActive("redstone.update-dedup")) {
             return false;
         }
         int pending = stack.size() + addedThisLayer.size();

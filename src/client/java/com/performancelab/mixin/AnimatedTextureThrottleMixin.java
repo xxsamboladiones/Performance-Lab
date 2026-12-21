@@ -1,6 +1,7 @@
 package com.performancelab.mixin;
 
 import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -20,7 +21,8 @@ public abstract class AnimatedTextureThrottleMixin {
 
     @Inject(method = "cycleAnimationFrames", at = @At("HEAD"), cancellable = true)
     private void performancelab$throttleAnimatedTextures(CallbackInfo ci) {
-        int interval = PerformanceLabConfig.enabled ? PerformanceLabConfig.animatedTextureTickInterval : 1;
+        int interval = ModuleRegistry.isActive("rendering.animated-textures")
+                ? PerformanceLabConfig.animatedTextureTickInterval : 1;
         if (interval <= 1) {
             return;
         }

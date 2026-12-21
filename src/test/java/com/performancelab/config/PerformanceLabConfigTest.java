@@ -25,13 +25,8 @@ class PerformanceLabConfigTest {
         assertEquals(PerformanceLabConfig.DEFAULT_PARTICLE_DENSITY, PerformanceLabConfig.particleDensity);
         assertEquals(PerformanceLabConfig.DEFAULT_DYNAMIC_FPS_LIMIT, PerformanceLabConfig.dynamicFpsLimit);
         assertEquals(PerformanceLabConfig.DEFAULT_ANIMATED_TEXTURE_TICK_INTERVAL, PerformanceLabConfig.animatedTextureTickInterval);
-        assertEquals(PerformanceLabConfig.DEFAULT_LIGHT_PROPAGATION_BUDGET, PerformanceLabConfig.lightPropagationBudget);
-        assertEquals(PerformanceLabConfig.DEFAULT_PACKET_BATCHING, PerformanceLabConfig.packetBatching);
-        assertEquals(PerformanceLabConfig.DEFAULT_REDSTONE_UPDATE_DEDUP, PerformanceLabConfig.redstoneUpdateDedup);
-        assertEquals(PerformanceLabConfig.DEFAULT_CACHE_WEATHER_COLUMNS, PerformanceLabConfig.cacheWeatherColumns);
         assertEquals(PerformanceLabConfig.DEFAULT_ENTITY_CULL_DISTANCE, PerformanceLabConfig.entityCullDistance);
         assertEquals(PerformanceLabConfig.DEFAULT_BLOCK_ENTITY_CULL_DISTANCE, PerformanceLabConfig.blockEntityCullDistance);
-        assertEquals(PerformanceLabConfig.DEFAULT_BLOCK_ENTITY_FRUSTUM_CULLING, PerformanceLabConfig.blockEntityFrustumCulling);
     }
 
     @Test
@@ -39,14 +34,10 @@ class PerformanceLabConfigTest {
         PerformanceLabConfig.apply(props(
                 "particleCullDistance", "128.5",
                 "particleDensity", "0.5",
-                "dynamicFpsLimit", "30",
-                "packetBatching", "true",
-                "blockEntityFrustumCulling", "false"));
+                "dynamicFpsLimit", "30"));
         assertEquals(128.5, PerformanceLabConfig.particleCullDistance);
         assertEquals(0.5, PerformanceLabConfig.particleDensity);
         assertEquals(30, PerformanceLabConfig.dynamicFpsLimit);
-        assertTrue(PerformanceLabConfig.packetBatching);
-        assertFalse(PerformanceLabConfig.blockEntityFrustumCulling);
     }
 
     @Test
@@ -66,11 +57,9 @@ class PerformanceLabConfigTest {
     void fractionalIntegersAreRejected() {
         PerformanceLabConfig.apply(props(
                 "dynamicFpsLimit", "30.5",
-                "animatedTextureTickInterval", "2.9",
-                "lightPropagationBudget", "1e3"));
+                "animatedTextureTickInterval", "2.9"));
         assertEquals(PerformanceLabConfig.DEFAULT_DYNAMIC_FPS_LIMIT, PerformanceLabConfig.dynamicFpsLimit);
         assertEquals(PerformanceLabConfig.DEFAULT_ANIMATED_TEXTURE_TICK_INTERVAL, PerformanceLabConfig.animatedTextureTickInterval);
-        assertEquals(PerformanceLabConfig.DEFAULT_LIGHT_PROPAGATION_BUDGET, PerformanceLabConfig.lightPropagationBudget);
     }
 
     @Test
@@ -78,23 +67,10 @@ class PerformanceLabConfigTest {
         PerformanceLabConfig.apply(props(
                 "particleCullDistance", "99999",
                 "particleDensity", "-5",
-                "animatedTextureTickInterval", "0",
-                "lightPropagationBudget", "-1"));
+                "animatedTextureTickInterval", "0"));
         assertEquals(4096.0, PerformanceLabConfig.particleCullDistance);
         assertEquals(0.0, PerformanceLabConfig.particleDensity);
         assertEquals(1, PerformanceLabConfig.animatedTextureTickInterval);
-        assertEquals(0, PerformanceLabConfig.lightPropagationBudget);
-    }
-
-    @Test
-    void invalidBooleansFallBackToDefault() {
-        PerformanceLabConfig.apply(props(
-                "packetBatching", "yes",
-                "cacheWeatherColumns", "1",
-                "redstoneUpdateDedup", "maybe"));
-        assertEquals(PerformanceLabConfig.DEFAULT_PACKET_BATCHING, PerformanceLabConfig.packetBatching);
-        assertEquals(PerformanceLabConfig.DEFAULT_CACHE_WEATHER_COLUMNS, PerformanceLabConfig.cacheWeatherColumns);
-        assertEquals(PerformanceLabConfig.DEFAULT_REDSTONE_UPDATE_DEDUP, PerformanceLabConfig.redstoneUpdateDedup);
     }
 
     @Test
@@ -106,11 +82,13 @@ class PerformanceLabConfigTest {
     }
 
     @Test
-    void booleanParsingIsCaseInsensitive() {
+    void removedKeysAreIgnored() {
+        // lightPropagationBudget and the former boolean flags were removed;
+        // they must not break parsing of a config that still contains them.
         PerformanceLabConfig.apply(props(
-                "packetBatching", "TRUE",
-                "cacheWeatherColumns", "False"));
-        assertTrue(PerformanceLabConfig.packetBatching);
-        assertFalse(PerformanceLabConfig.cacheWeatherColumns);
+                "lightPropagationBudget", "4096",
+                "packetBatching", "true",
+                "enabled", "true"));
+        assertTrue(PerformanceLabConfig.enabled);
     }
 }

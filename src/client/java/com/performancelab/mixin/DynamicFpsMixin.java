@@ -2,6 +2,7 @@ package com.performancelab.mixin;
 
 import com.mojang.blaze3d.platform.FramerateLimitTracker;
 import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,7 +22,7 @@ public abstract class DynamicFpsMixin {
 
     @Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true)
     private void performancelab$dynamicFpsLimit(CallbackInfoReturnable<Integer> cir) {
-        int limit = PerformanceLabConfig.enabled ? PerformanceLabConfig.dynamicFpsLimit : 0;
+        int limit = ModuleRegistry.isActive("rendering.dynamic-fps") ? PerformanceLabConfig.dynamicFpsLimit : 0;
         if (limit <= 0 || minecraft == null || minecraft.isWindowActive()) {
             return;
         }

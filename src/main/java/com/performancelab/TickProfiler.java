@@ -3,12 +3,16 @@ package com.performancelab;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
  * Spark-lite tick profiler: records per-ServerLevel tick durations in a
  * rolling window so /performancelab ticks can report average and worst ticks.
+ * Also acts as the sample sink for /performancelab bench: while a collection
+ * is active, every tick of the target level appends its duration (nanos) to
+ * the provided list.
  */
 public final class TickProfiler {
     private static final int WINDOW = 128;
@@ -22,46 +26,32 @@ public final class TickProfiler {
 
     private static final Map<ServerLevel, Stats> STATS = new WeakHashMap<>();
 
-    // Benchmark collection: while active, record() also accumulates into a
-    // dedicated window for a single level so /performancelab bench can do
-    // controlled A/B measurements.
-    private static ServerLevel benchLevel;
-    private static boolean benchCollecting;
-    private static long benchSumNanos;
-    private static long benchMaxNanos;
-    private static int benchTicks;
-
-    public record BenchResult(long avgNanos, long maxNanos, int ticks) {
-    }
+    // Benchmark collection state. Server thread only.
+    private static ServerLevel collectLevel;
+    private static List<Long> collectSink;
 
     private TickProfiler() {
     }
 
-    public static synchronized void startCollecting(ServerLevel level) {
-        benchLevel = level;
-        benchCollecting = true;
-        benchSumNanos = 0;
-        benchMaxNanos = 0;
-        benchTicks = 0;
+    /** Starts appending tick durations (nanos) of {@code level} into {@code sink}. */
+    public static synchronized void startCollecting(ServerLevel level, List<Long> sink) {
+        collectLevel = level;
+        collectSink = sink;
     }
 
-    public static synchronized BenchResult stopCollecting() {
-        benchCollecting = false;
-        BenchResult result = new BenchResult(
-                benchTicks > 0 ? benchSumNanos / benchTicks : -1,
-                benchMaxNanos,
-                benchTicks);
-        benchLevel = null;
-        return result;
+    public static synchronized void stopCollecting() {
+        collectLevel = null;
+        collectSink = null;
+    }
+
+    public static synchronized boolean isCollecting() {
+        return collectSink != null;
     }
 
     public static synchronized void record(ServerLevel level, long nanos) {
-        if (benchCollecting && level == benchLevel) {
-            benchSumNanos += nanos;
-            if (nanos > benchMaxNanos) {
-                benchMaxNanos = nanos;
-            }
-            benchTicks++;
+        List<Long> sink = collectSink;
+        if (sink != null && level == collectLevel) {
+            sink.add(nanos);
         }
         Stats s = STATS.computeIfAbsent(level, l -> new Stats());
         s.ticks[s.index] = nanos;

@@ -54,6 +54,8 @@ public final class PregenManager {
         final int radius;
         final List<ChunkPos> queue = new ArrayList<>();
         int cursor;
+        int completed;
+        int failed;
         final List<PendingRelease> pendingReleases = new ArrayList<>();
 
         PregenTask(int id, UUID owner, String ownerName, ServerLevel level, ChunkPos center, int radius) {
@@ -162,7 +164,9 @@ public final class PregenManager {
             source.sendSystemMessage(Component.literal(
                     "#" + task.id + " " + task.ownerName + " " + task.level.dimension().identifier()
                             + " center=" + task.center + " r=" + task.radius
-                            + " progress=" + Math.min(task.cursor, total) + "/" + total));
+                            + " done=" + task.completed + "/" + total
+                            + " inflight=" + task.pendingReleases.size()
+                            + (task.failed > 0 ? " failed=" + task.failed : "")));
         }
         return TASKS.size();
     }
@@ -255,18 +259,26 @@ public final class PregenManager {
             return;
         }
         long now = server.overworld().getGameTime();
+        // Round-robin: rotate the task list each tick so a long-running task
+        // cannot starve newer tasks when the global ticket budget is tight.
+        java.util.Collections.rotate(TASKS, 1);
         Iterator<PregenTask> it = TASKS.iterator();
         while (it.hasNext()) {
             PregenTask task = it.next();
 
-            // Release tickets once the chunk reports fully loaded, or when the
-            // fallback deadline hits (covers chunks that fail to generate).
+            // Release tickets once the chunk reports fully loaded (hasChunk
+            // requires ChunkStatus.FULL), or count a failure when the fallback
+            // deadline hits without the chunk ever completing generation.
             Iterator<PendingRelease> rel = task.pendingReleases.iterator();
             while (rel.hasNext()) {
                 PendingRelease pending = rel.next();
-                if (pending.level().hasChunk(pending.pos().x(), pending.pos().z())
-                        || pending.deadlineGameTime() <= now) {
+                if (pending.level().hasChunk(pending.pos().x(), pending.pos().z())) {
                     pending.level().getChunkSource().removeTicketWithRadius(TicketType.FORCED, pending.pos(), 0);
+                    task.completed++;
+                    rel.remove();
+                } else if (pending.deadlineGameTime() <= now) {
+                    pending.level().getChunkSource().removeTicketWithRadius(TicketType.FORCED, pending.pos(), 0);
+                    task.failed++;
                     rel.remove();
                 }
             }
@@ -283,7 +295,9 @@ public final class PregenManager {
 
             if (task.cursor >= task.queue.size() && task.pendingReleases.isEmpty()) {
                 notifyOwner(task, "PerformanceLab: pregen task #" + task.id + " finished — "
-                        + task.queue.size() + " chunks around " + task.center);
+                        + task.completed + "/" + task.queue.size() + " chunks generated"
+                        + (task.failed > 0 ? " (" + task.failed + " failed)" : "")
+                        + " around " + task.center);
                 it.remove();
             }
         }

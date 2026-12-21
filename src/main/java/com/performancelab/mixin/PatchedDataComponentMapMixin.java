@@ -1,6 +1,6 @@
 package com.performancelab.mixin;
 
-import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.core.component.PatchedDataComponentMap;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PatchedDataComponentMapMixin {
     @Inject(method = "equals", at = @At("HEAD"), cancellable = true)
     private void performancelab$fastComponentEquals(Object obj, CallbackInfoReturnable<Boolean> cir) {
-        if (!PerformanceLabConfig.enabled) {
+        if (!ModuleRegistry.isActive("memory.component-map-equals")) {
             return;
         }
         if (obj == this) {

@@ -1,6 +1,7 @@
 package com.performancelab.mixin;
 
 import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -35,11 +36,9 @@ public abstract class BlockEntityCullingMixin {
             cancellable = true
     )
     private <E extends BlockEntity, S extends BlockEntityRenderState> void performancelab$cullDistantBlockEntities(E blockEntity, float partialTick, ModelFeatureRenderer.CrumblingOverlay crumblingOverlay, boolean forceGlobal, CallbackInfoReturnable<S> cir) {
-        if (!PerformanceLabConfig.enabled) {
-            return;
-        }
-        double cullDistance = PerformanceLabConfig.blockEntityCullDistance;
-        boolean frustumCulling = PerformanceLabConfig.blockEntityFrustumCulling;
+        double cullDistance = ModuleRegistry.isActive("blockentities.cull-distance")
+                ? PerformanceLabConfig.blockEntityCullDistance : 0.0;
+        boolean frustumCulling = ModuleRegistry.isActive("blockentities.frustum-culling");
         if ((cullDistance <= 0.0 && !frustumCulling) || forceGlobal || cameraPos == null) {
             return;
         }

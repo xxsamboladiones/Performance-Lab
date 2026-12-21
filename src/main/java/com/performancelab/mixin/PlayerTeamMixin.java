@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.performancelab.config.PerformanceLabConfig;
+import com.performancelab.module.ModuleRegistry;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -30,7 +30,7 @@ public abstract class PlayerTeamMixin {
 
     @Inject(method = "getFormattedDisplayName", at = @At("HEAD"), cancellable = true)
     private void performancelab$cachedFormattedDisplayName(CallbackInfoReturnable<MutableComponent> cir) {
-        if (!PerformanceLabConfig.enabled) {
+        if (!ModuleRegistry.isActive("memory.player-team-cache")) {
             return;
         }
         if (performancelab$cachedFormattedName != null
@@ -43,7 +43,7 @@ public abstract class PlayerTeamMixin {
 
     @Inject(method = "getFormattedDisplayName", at = @At("RETURN"))
     private void performancelab$storeFormattedDisplayName(CallbackInfoReturnable<MutableComponent> cir) {
-        if (!PerformanceLabConfig.enabled) {
+        if (!ModuleRegistry.isActive("memory.player-team-cache")) {
             return;
         }
         performancelab$lastDisplayName = displayName;
