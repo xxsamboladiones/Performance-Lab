@@ -26,7 +26,7 @@ public final class BenchManager {
     private static final int MAX_TICKS = 20_000;
 
     private enum Phase {
-        IDLE, WARMUP_DISABLED, MEASURE_DISABLED, WARMUP_ENABLED, MEASURE_ENABLED
+        IDLE, WARMUP_A, MEASURE_A, WARMUP_B, MEASURE_B
     }
 
     private static Phase phase = Phase.IDLE;
@@ -35,14 +35,16 @@ public final class BenchManager {
     private static int ticksLeft;
     private static ServerLevel benchLevel;
     private static boolean previousEnabled;
+    /** When true, phase A runs with the mod enabled and phase B vanilla. */
+    private static boolean firstPhaseIsMod;
     private static UUID reporter;
-    private static TickProfiler.BenchResult disabledResult;
-    private static TickProfiler.BenchResult enabledResult;
+    private static TickProfiler.BenchResult firstResult;
+    private static TickProfiler.BenchResult secondResult;
     private static boolean clientMeasureActive;
-    private static int clientTicksDisabled;
-    private static int clientTicksEnabled;
-    private static FrameStats disabledFrames;
-    private static FrameStats enabledFrames;
+    private static int clientTicksFirst;
+    private static int clientTicksSecond;
+    private static FrameStats firstFrames;
+    private static FrameStats secondFrames;
 
     /** Frame-time probe supplied by the client; null on dedicated servers. */
     public interface FrameProbe {
@@ -67,15 +69,18 @@ public final class BenchManager {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal("performancelab")
                         .then(Commands.literal("bench")
-                                .executes(ctx -> start(ctx.getSource(), DEFAULT_TICKS))
+                                .executes(ctx -> start(ctx.getSource(), DEFAULT_TICKS, false))
                                 .then(Commands.argument("ticks", IntegerArgument.integer(MIN_TICKS, MAX_TICKS))
                                         .executes(ctx -> start(ctx.getSource(),
-                                                IntegerArgument.getInteger(ctx, "ticks")))))));
+                                                IntegerArgument.getInteger(ctx, "ticks"), false))
+                                        .then(Commands.literal("mod-first")
+                                                .executes(ctx -> start(ctx.getSource(),
+                                                        IntegerArgument.getInteger(ctx, "ticks"), true)))))));
         ServerTickEvents.END_SERVER_TICK.register(BenchManager::onServerTick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> abort("server stopping"));
     }
 
-    private static int start(CommandSourceStack source, int ticks) {
+    private static int start(CommandSourceStack source, int ticks, boolean modFirst) {
         if (!source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR)) {
             source.sendFailure(Component.literal("PerformanceLab: bench requires moderator permissions or higher"));
             return 0;
@@ -87,21 +92,23 @@ public final class BenchManager {
         benchLevel = source.getLevel();
         reporter = source.getEntity() instanceof ServerPlayer p ? p.getUUID() : null;
         previousEnabled = PerformanceLabConfig.enabled;
-        disabledResult = null;
-        enabledResult = null;
-        clientTicksDisabled = 0;
-        clientTicksEnabled = 0;
-        disabledFrames = null;
-        enabledFrames = null;
+        firstResult = null;
+        secondResult = null;
+        clientTicksFirst = 0;
+        clientTicksSecond = 0;
+        firstFrames = null;
+        secondFrames = null;
         ticksPerPhase = ticks;
         warmupTicks = Math.max(20, ticks / 10);
+        firstPhaseIsMod = modFirst;
 
-        PerformanceLabConfig.enabled = false;
-        phase = Phase.WARMUP_DISABLED;
+        PerformanceLabConfig.enabled = modFirst;
+        phase = Phase.WARMUP_A;
         ticksLeft = warmupTicks;
         source.sendSuccess(() -> Component.literal(
-                "PerformanceLab: benchmarking — " + ticks + " ticks per phase "
-                        + "(vanilla baseline first, then mod enabled). Keep the world loaded."), false);
+                "PerformanceLab: benchmarking — " + ticks + " ticks per phase ("
+                        + (modFirst ? "mod enabled first, then vanilla" : "vanilla baseline first, then mod enabled")
+                        + "). Keep the world loaded."), false);
         return 1;
     }
 
@@ -113,40 +120,28 @@ public final class BenchManager {
             return;
         }
         switch (phase) {
-            case WARMUP_DISABLED -> {
-                phase = Phase.MEASURE_DISABLED;
+            case WARMUP_A -> {
+                phase = Phase.MEASURE_A;
                 ticksLeft = ticksPerPhase;
-                clientMeasureActive = true;
-                if (frameProbe != null) {
-                    frameProbe.start();
-                }
-                TickProfiler.startCollecting(benchLevel);
+                beginMeasure();
             }
-            case MEASURE_DISABLED -> {
-                disabledResult = TickProfiler.stopCollecting();
+            case MEASURE_A -> {
+                firstResult = TickProfiler.stopCollecting();
                 clientMeasureActive = false;
-                if (frameProbe != null) {
-                    disabledFrames = frameProbe.stop();
-                }
-                PerformanceLabConfig.enabled = true;
-                phase = Phase.WARMUP_ENABLED;
+                firstFrames = stopFrames();
+                PerformanceLabConfig.enabled = !firstPhaseIsMod;
+                phase = Phase.WARMUP_B;
                 ticksLeft = warmupTicks;
             }
-            case WARMUP_ENABLED -> {
-                phase = Phase.MEASURE_ENABLED;
+            case WARMUP_B -> {
+                phase = Phase.MEASURE_B;
                 ticksLeft = ticksPerPhase;
-                clientMeasureActive = true;
-                if (frameProbe != null) {
-                    frameProbe.start();
-                }
-                TickProfiler.startCollecting(benchLevel);
+                beginMeasure();
             }
-            case MEASURE_ENABLED -> {
-                enabledResult = TickProfiler.stopCollecting();
+            case MEASURE_B -> {
+                secondResult = TickProfiler.stopCollecting();
                 clientMeasureActive = false;
-                if (frameProbe != null) {
-                    enabledFrames = frameProbe.stop();
-                }
+                secondFrames = stopFrames();
                 PerformanceLabConfig.enabled = previousEnabled;
                 report();
                 phase = Phase.IDLE;
@@ -155,15 +150,27 @@ public final class BenchManager {
         }
     }
 
+    private static void beginMeasure() {
+        clientMeasureActive = true;
+        if (frameProbe != null) {
+            frameProbe.start();
+        }
+        TickProfiler.startCollecting(benchLevel);
+    }
+
+    private static FrameStats stopFrames() {
+        return frameProbe == null ? null : frameProbe.stop();
+    }
+
     /** Called from the client tick event; counts client ticks during measure phases. */
     public static void onClientTick() {
         if (!clientMeasureActive) {
             return;
         }
-        if (phase == Phase.MEASURE_DISABLED) {
-            clientTicksDisabled++;
-        } else if (phase == Phase.MEASURE_ENABLED) {
-            clientTicksEnabled++;
+        if (phase == Phase.MEASURE_A) {
+            clientTicksFirst++;
+        } else if (phase == Phase.MEASURE_B) {
+            clientTicksSecond++;
         }
     }
 
@@ -187,12 +194,16 @@ public final class BenchManager {
         StringBuilder sb = new StringBuilder("PerformanceLab benchmark (")
                 .append(benchLevel == null ? "?" : benchLevel.dimension().identifier())
                 .append(", ").append(ticksPerPhase).append(" ticks/phase):\n");
-        appendPhase(sb, "vanilla (mod off)", disabledResult, clientTicksDisabled, disabledFrames);
-        appendPhase(sb, "mod enabled", enabledResult, clientTicksEnabled, enabledFrames);
-        if (disabledResult != null && enabledResult != null
-                && disabledResult.avgNanos() > 0 && enabledResult.avgNanos() > 0) {
-            double delta = (disabledResult.avgNanos() - enabledResult.avgNanos()) / 1_000_000.0;
-            double pct = delta / (disabledResult.avgNanos() / 1_000_000.0) * 100.0;
+        appendPhase(sb, firstPhaseIsMod ? "mod enabled (first)" : "vanilla (mod off, first)",
+                firstResult, clientTicksFirst, firstFrames);
+        appendPhase(sb, firstPhaseIsMod ? "vanilla (mod off, second)" : "mod enabled (second)",
+                secondResult, clientTicksSecond, secondFrames);
+        TickProfiler.BenchResult vanillaResult = firstPhaseIsMod ? secondResult : firstResult;
+        TickProfiler.BenchResult modResult = firstPhaseIsMod ? firstResult : secondResult;
+        if (vanillaResult != null && modResult != null
+                && vanillaResult.avgNanos() > 0 && modResult.avgNanos() > 0) {
+            double delta = (vanillaResult.avgNanos() - modResult.avgNanos()) / 1_000_000.0;
+            double pct = delta / (vanillaResult.avgNanos() / 1_000_000.0) * 100.0;
             sb.append(String.format("delta: %+.2f ms/tick (%+.1f%%)%n", delta, pct));
         }
         sb.append("note: deltas under ~1ms are within noise — benchmark under load "
